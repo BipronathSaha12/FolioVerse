@@ -1,3 +1,4 @@
+import ipaddress
 import re
 from urllib.parse import urlparse
 from django.utils.html import escape
@@ -28,8 +29,16 @@ def validate_safe_url(url: str) -> str:
     
     # Reject private IP and loopback SSRF targets
     hostname = (parsed.hostname or '').lower()
-    if hostname in ('localhost', '127.0.0.1', '0.0.0.0', '169.254.169.254', '::1'):
+    if hostname in ('localhost', '127.0.0.1', '0.0.0.0', '169.254.169.254', '::1'):  # nosec B104 - SSRF validation check, not socket binding
         raise serializers.ValidationError("Internal and loopback URLs are not permitted.")
+
+    try:
+        ip = ipaddress.ip_address(hostname)
+        if ip.is_loopback or ip.is_private or ip.is_unspecified or ip.is_reserved or ip.is_link_local:
+            raise serializers.ValidationError("Internal and loopback URLs are not permitted.")
+    except ValueError:
+        pass
+
     return cleaned
 
 
