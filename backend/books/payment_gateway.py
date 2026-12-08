@@ -73,7 +73,73 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         },
     }
 
-    def initiate(self, order_id, provider, amount, customer_phone=""):
+    TERMINAL_STATUSES = {'PAID', 'CANCELLED', 'FAILED', 'EXPIRED'}
+
+    def _get_active_transaction(self, session_id, for_update=False):
+        """
+        Fetches a PaymentTransaction and validates that it has not expired or reached a terminal state.
+        """
+        qs = PaymentTransaction.objects.select_related('order')
+        if for_update:
+            qs = qs.select_for_update()
+
+        try:
+            txn = qs.get(session_id=session_id)
+        except PaymentTransaction.DoesNotExist:
+            raise ValueError("Payment session not found or invalid.")
+
+        if txn.status == 'PAID':
+            raise ValueError("This payment session has already been settled.")
+        if txn.status == 'CANCELLED':
+            raise ValueError("Payment session was cancelled. Please initiate a new payment.")
+        if txn.status == 'FAILED':
+            raise ValueError("Payment session is locked due to failed verification attempts. Please initiate a new payment.")
+        if txn.status == 'EXPIRED' or txn.is_expired():
+            if txn.status != 'EXPIRED':
+                txn.status = 'EXPIRED'
+                txn.save(update_fields=['status'])
+            raise ValueError("Payment session has expired. Please initiate a new payment.")
+
+        return txn
+
+    def _finalize_payment(self, txn, trx_kind, message_suffix):
+        """
+        Atomically marks both PaymentTransaction and its parent Order as PAID.
+        Must be invoked inside an active transaction.atomic() block.
+        """
+        if txn.order.payment_status == 'paid':
+            raise ValueError(f"Order #{txn.order.order_number} has already been paid.")
+
+        cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
+        generated_trx = (
+            f"{cfg['prefix']}-{trx_kind}-{int(time.time() % 1000000):06d}"
+            f"{random.randint(10, 99)}"
+        )
+
+        txn.transaction_id = generated_trx
+        txn.status = 'PAID'
+        txn.save()
+
+        order = txn.order
+        order.payment_method = txn.provider
+        order.payment_status = 'paid'
+        order.transaction_id = generated_trx
+        order.status = 'confirmed'
+        order.save()
+
+        return {
+            "session_id": str(txn.session_id),
+            "status": "PAID",
+            "transaction_id": generated_trx,
+            "order_number": order.order_number,
+            "provider": txn.provider,
+            "provider_name": cfg['name'],
+            "amount": str(txn.amount),
+            "paid_at": timezone.now().isoformat(),
+            "message": f"Payment of ৳{txn.amount} {message_suffix.format(provider_name=cfg['name'])}",
+        }
+
+    def initiate(self, order_id, provider, amount=None, customer_phone=""):
         provider = provider.lower()
         if provider not in self.PROVIDER_CONFIG:
             raise ValueError(f"Unsupported MFS provider '{provider}'. Must be bkash, nagad, or rocket.")
@@ -83,13 +149,21 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         except Order.DoesNotExist:
             raise ValueError(f"Order #{order_id} does not exist.")
 
-        # Clean existing pending transactions for this order if any
-        PaymentTransaction.objects.filter(order=order, status='INITIATED').delete()
+        if order.payment_status == 'paid':
+            raise ValueError(f"Order #{order.order_number} is already paid.")
+        if order.status == 'cancelled':
+            raise ValueError(f"Order #{order.order_number} has been cancelled.")
+        if order.total_amount <= 0:
+            raise ValueError("Order total amount must be greater than zero.")
 
+        # Clean existing non-settled transactions for this order before creating a fresh session
+        PaymentTransaction.objects.filter(order=order, status__in=['INITIATED', 'OTP_SENT', 'OTP_VERIFIED']).delete()
+
+        # Always enforce authoritative database order.total_amount (never trust client-supplied amount)
         txn = PaymentTransaction.objects.create(
             order=order,
             provider=provider,
-            amount=amount or order.total_amount,
+            amount=order.total_amount,
             customer_phone=customer_phone or order.customer_phone,
             status='INITIATED',
         )
@@ -116,15 +190,7 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         }
 
     def send_otp(self, session_id, phone):
-        try:
-            txn = PaymentTransaction.objects.get(session_id=session_id)
-        except PaymentTransaction.DoesNotExist:
-            raise ValueError("Payment session not found or invalid.")
-
-        if txn.is_expired():
-            txn.status = 'EXPIRED'
-            txn.save()
-            raise ValueError("Payment session has expired. Please initiate a new payment.")
+        txn = self._get_active_transaction(session_id)
 
         clean_phone = ''.join(c for c in phone if c.isdigit())
         if len(clean_phone) < 11:
@@ -156,15 +222,10 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         }
 
     def verify_otp(self, session_id, otp_code):
-        try:
-            txn = PaymentTransaction.objects.get(session_id=session_id)
-        except PaymentTransaction.DoesNotExist:
-            raise ValueError("Payment session not found or invalid.")
+        txn = self._get_active_transaction(session_id)
 
-        if txn.is_expired():
-            txn.status = 'EXPIRED'
-            txn.save()
-            raise ValueError("Payment session has expired. Please restart checkout.")
+        if txn.status != 'OTP_SENT':
+            raise ValueError("Please request an SMS OTP before verifying.")
 
         if txn.otp_attempts >= 3:
             txn.status = 'FAILED'
@@ -173,8 +234,10 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
 
         if not txn.is_otp_valid(otp_code):
             txn.otp_attempts += 1
+            if txn.otp_attempts >= 3:
+                txn.status = 'FAILED'
             txn.save()
-            remaining = 3 - txn.otp_attempts
+            remaining = max(0, 3 - txn.otp_attempts)
             raise ValueError(f"Incorrect OTP entered. {remaining} attempt(s) remaining.")
 
         txn.status = 'OTP_VERIFIED'
@@ -187,100 +250,34 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         }
 
     def confirm_pin(self, session_id, pin):
-        try:
-            txn = PaymentTransaction.objects.select_related('order').get(session_id=session_id)
-        except PaymentTransaction.DoesNotExist:
-            raise ValueError("Payment session not found or invalid.")
-
-        if txn.is_expired():
-            txn.status = 'EXPIRED'
-            txn.save()
-            raise ValueError("Payment session has expired.")
-
         clean_pin = str(pin).strip()
         if len(clean_pin) < 4 or len(clean_pin) > 6 or not clean_pin.isdigit():
             raise ValueError("MFS PIN must be 4 or 5 numeric digits.")
 
-        # Simulate PIN security checks
-        if clean_pin in ['0000', '1111', '00000', '11111']:
-            txn.pin_attempts += 1
-            txn.save()
-            raise ValueError("Trivial PINs (e.g. 0000/1111) are rejected by MFS core banking security.")
-
-        # Complete payment atomically
         with transaction.atomic():
-            cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
-            generated_trx = (
-                f"{cfg['prefix']}-TXN-{int(time.time() % 1000000):06d}"
-                f"{random.randint(10, 99)}"
-            )
+            txn = self._get_active_transaction(session_id, for_update=True)
 
-            txn.transaction_id = generated_trx
-            txn.status = 'PAID'
-            txn.save()
+            # Enforce strict state machine: OTP must be verified prior to PIN confirmation
+            if txn.status != 'OTP_VERIFIED':
+                raise ValueError("OTP verification is required before confirming your MFS PIN.")
 
-            order = txn.order
-            order.payment_method = txn.provider
-            order.payment_status = 'paid'
-            order.transaction_id = generated_trx
-            order.status = 'confirmed'
-            order.save()
+            # Simulate PIN security checks
+            if clean_pin in ['0000', '1111', '00000', '11111']:
+                txn.pin_attempts += 1
+                if txn.pin_attempts >= 3:
+                    txn.status = 'FAILED'
+                txn.save()
+                raise ValueError("Trivial PINs (e.g. 0000/1111) are rejected by MFS core banking security.")
 
-        return {
-            "session_id": str(txn.session_id),
-            "status": "PAID",
-            "transaction_id": generated_trx,
-            "order_number": order.order_number,
-            "provider": txn.provider,
-            "provider_name": cfg['name'],
-            "amount": str(txn.amount),
-            "paid_at": timezone.now().isoformat(),
-            "message": f"Payment of ৳{txn.amount} successfully settled via {cfg['name']} Gateway.",
-        }
+            return self._finalize_payment(txn, "TXN", "successfully settled via {provider_name} Gateway.")
 
     def simulate_qr_scan(self, session_id):
         """
         Simulates an instant approval event triggered from the buyer's smartphone app.
         """
-        try:
-            txn = PaymentTransaction.objects.select_related('order').get(session_id=session_id)
-        except PaymentTransaction.DoesNotExist:
-            raise ValueError("Payment session not found or invalid.")
-
-        if txn.is_expired():
-            txn.status = 'EXPIRED'
-            txn.save()
-            raise ValueError("Payment session has expired.")
-
         with transaction.atomic():
-            cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
-            generated_trx = (
-                f"{cfg['prefix']}-APPQR-{int(time.time() % 1000000):06d}"
-                f"{random.randint(10, 99)}"
-            )
-
-            txn.transaction_id = generated_trx
-            txn.status = 'PAID'
-            txn.save()
-
-            order = txn.order
-            order.payment_method = txn.provider
-            order.payment_status = 'paid'
-            order.transaction_id = generated_trx
-            order.status = 'confirmed'
-            order.save()
-
-        return {
-            "session_id": str(txn.session_id),
-            "status": "PAID",
-            "transaction_id": generated_trx,
-            "order_number": order.order_number,
-            "provider": txn.provider,
-            "provider_name": cfg['name'],
-            "amount": str(txn.amount),
-            "paid_at": timezone.now().isoformat(),
-            "message": f"Payment of ৳{txn.amount} confirmed via {cfg['name']} Mobile App QR Scan.",
-        }
+            txn = self._get_active_transaction(session_id, for_update=True)
+            return self._finalize_payment(txn, "APPQR", "confirmed via {provider_name} Mobile App QR Scan.")
 
     def cancel(self, session_id):
         try:

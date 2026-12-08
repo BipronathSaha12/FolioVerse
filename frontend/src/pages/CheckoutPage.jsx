@@ -32,11 +32,8 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
   // Interactive MFS Gateway Modal State
   const [gatewayModal, setGatewayModal] = useState({
     isOpen: false,
-    orderId: null,
-    orderNumber: '',
+    order: null,
     provider: 'bkash',
-    amount: '0.00',
-    phone: '',
   });
 
   // Confirmed Order Screen State
@@ -84,14 +81,11 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
       const createdOrder = res.data;
 
       if (['bkash', 'nagad', 'rocket'].includes(paymentMethod)) {
-        // Open the Interactive MFS Gateway Session
+        // Open the Interactive MFS Gateway Session with authoritative order object
         setGatewayModal({
           isOpen: true,
-          orderId: createdOrder.id,
-          orderNumber: createdOrder.order_number,
+          order: createdOrder,
           provider: paymentMethod,
-          amount: parseFloat(createdOrder.total_amount).toFixed(2),
-          phone: customerPhone.trim(),
         });
       } else {
         // Cash on Delivery confirmed immediately
@@ -113,10 +107,12 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
   };
 
   const handleGatewayPaymentSuccess = (paymentResult) => {
-    setGatewayModal((prev) => ({ ...prev, isOpen: false }));
+    const activeOrder = gatewayModal.order || {};
+    setGatewayModal({ isOpen: false, order: null, provider: 'bkash' });
     const finalOrder = {
-      order_number: gatewayModal.orderNumber,
-      total_amount: gatewayModal.amount,
+      ...activeOrder,
+      order_number: activeOrder.order_number || paymentResult.order_number,
+      total_amount: activeOrder.total_amount || paymentResult.amount,
       customer_name: customerName,
       customer_email: customerEmail,
       shipping_address: shippingAddress,
@@ -134,6 +130,11 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
       );
     }
     if (onOrderPlaced) onOrderPlaced(finalOrder);
+  };
+
+  const handleGatewayCancel = () => {
+    setGatewayModal({ isOpen: false, order: null, provider: 'bkash' });
+    setFormError('Payment session was cancelled. You can retry checkout anytime.');
   };
 
   // If order is successfully placed, render high-fidelity confirmation view
@@ -465,13 +466,11 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
       {/* Interactive MFS Payment Gateway Modal Component */}
       <MfsGatewayModal
         isOpen={gatewayModal.isOpen}
-        orderId={gatewayModal.orderId}
-        orderNumber={gatewayModal.orderNumber}
+        order={gatewayModal.order}
         provider={gatewayModal.provider}
-        amount={gatewayModal.amount}
-        customerPhone={gatewayModal.phone}
-        onClose={() => setGatewayModal((prev) => ({ ...prev, isOpen: false }))}
+        onClose={() => setGatewayModal({ isOpen: false, order: null, provider: 'bkash' })}
         onPaymentSuccess={handleGatewayPaymentSuccess}
+        onPaymentCancel={handleGatewayCancel}
       />
     </div>
   );

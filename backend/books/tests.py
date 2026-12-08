@@ -1,5 +1,6 @@
 from django.test import TestCase
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from rest_framework.test import APIClient
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -9,6 +10,7 @@ from .models import Book, Order
 
 class BookStoreAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
 
         # Create user and auth token
@@ -662,4 +664,114 @@ class BookStoreAPITests(TestCase):
         self.assertIn("total_listed_books", res.data)
         self.assertIn("incoming_orders", res.data)
         self.assertIn("catalog_books", res.data)
+
+    def test_payment_gateway_enforces_amount_and_otp_state(self):
+        """
+        Verify payment gateway ignores client-tampered amounts, requires OTP_VERIFIED
+        before confirm_pin, and rejects re-settling PAID or CANCELLED sessions.
+        """
+        from decimal import Decimal
+        order = Order.objects.create(
+            order_number="FV-ORD-GW-1001",
+            user=self.user,
+            customer_name="Gateway Tester",
+            customer_email="gw@example.com",
+            customer_phone="01712345678",
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            payment_status="pending",
+            total_amount=Decimal("650.00"),
+            status="confirmed",
+        )
+
+        # 1. Tampered amount ('1.00') must be ignored in favor of order.total_amount ('650.00')
+        init_res = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": order.id,
+            "provider": "bkash",
+            "amount": "1.00",
+            "phone": "01712345678",
+        }, format='json')
+        self.assertEqual(init_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(init_res.data['amount']), Decimal("650.00"))
+        session_id = init_res.data['session_id']
+
+        # 2. Skipping OTP verification and calling confirm-pin directly must fail
+        bypass_res = self.client.post('/api/orders/gateway-confirm-pin/', {
+            "session_id": session_id,
+            "pin": "12345",
+        }, format='json')
+        self.assertEqual(bypass_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("OTP verification is required", bypass_res.data.get('error', ''))
+
+        # 3. Complete valid OTP flow then confirm PIN
+        otp_res = self.client.post('/api/orders/gateway-send-otp/', {
+            "session_id": session_id,
+            "phone": "01712345678",
+        }, format='json')
+        self.assertEqual(otp_res.status_code, status.HTTP_200_OK)
+        otp_code = otp_res.data['otp_code']
+
+        verify_res = self.client.post('/api/orders/gateway-verify-otp/', {
+            "session_id": session_id,
+            "otp_code": otp_code,
+        }, format='json')
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+
+        confirm_res = self.client.post('/api/orders/gateway-confirm-pin/', {
+            "session_id": session_id,
+            "pin": "12345",
+        }, format='json')
+        self.assertEqual(confirm_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(confirm_res.data['status'], 'PAID')
+
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, 'paid')
+
+        # 4. Re-settling an already PAID session via confirm_pin or qr_scan must fail
+        replay_pin = self.client.post('/api/orders/gateway-confirm-pin/', {
+            "session_id": session_id,
+            "pin": "12345",
+        }, format='json')
+        self.assertEqual(replay_pin.status_code, status.HTTP_400_BAD_REQUEST)
+
+        replay_qr = self.client.post('/api/orders/gateway-qr-scan/', {
+            "session_id": session_id,
+        }, format='json')
+        self.assertEqual(replay_qr.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_payment_gateway_rejects_cancelled_session(self):
+        """
+        Verify cancelled gateway sessions cannot be settled afterwards.
+        """
+        from decimal import Decimal
+        order = Order.objects.create(
+            order_number="FV-ORD-GW-1002",
+            user=self.user,
+            customer_name="Cancel Tester",
+            customer_email="cancel@example.com",
+            customer_phone="01712345678",
+            shipping_address="Dhaka",
+            payment_method="nagad",
+            payment_status="pending",
+            total_amount=Decimal("400.00"),
+            status="confirmed",
+        )
+
+        init_res = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": order.id,
+            "provider": "nagad",
+        }, format='json')
+        self.assertEqual(init_res.status_code, status.HTTP_200_OK)
+        session_id = init_res.data['session_id']
+
+        cancel_res = self.client.post('/api/orders/gateway-cancel/', {
+            "session_id": session_id,
+        }, format='json')
+        self.assertEqual(cancel_res.status_code, status.HTTP_200_OK)
+
+        qr_res = self.client.post('/api/orders/gateway-qr-scan/', {
+            "session_id": session_id,
+        }, format='json')
+        self.assertEqual(qr_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("cancelled", qr_res.data.get('error', '').lower())
 
