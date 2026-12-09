@@ -69,7 +69,7 @@ export function SellerDashboardModal({
   const [orderFilter, setOrderFilter] = useState('all'); // 'all' | 'pending' | 'shipped' | 'delivered'
   const [bookSearch, setBookSearch] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
-  
+
   // Quick price editing state
   const [editingPriceId, setEditingPriceId] = useState(null);
   const [newPrice, setNewPrice] = useState('');
@@ -89,7 +89,7 @@ export function SellerDashboardModal({
       console.error('Failed to load seller summary:', err);
       setErrorMsg(
         err.response?.data?.error ||
-          'Unable to load seller data. Please verify network and authentication.'
+        'Unable to load seller data. Please verify network and authentication.'
       );
     } finally {
       setLoading(false);
@@ -221,7 +221,7 @@ export function SellerDashboardModal({
 
       {/* Modal Dialog */}
       <div className="relative w-full max-w-5xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden z-10 animate-in zoom-in-95 duration-200 flex flex-col my-auto max-h-[92vh]">
-        
+
         {/* Header */}
         <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 p-4 sm:p-6 text-white flex items-center justify-between shadow-md">
           <div className="flex items-center gap-3.5">
@@ -334,11 +334,10 @@ export function SellerDashboardModal({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveTab('orders')}
-              className={`py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center gap-2 ${
-                activeTab === 'orders'
+              className={`py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center gap-2 ${activeTab === 'orders'
                   ? 'border-amber-500 text-amber-400'
                   : 'border-transparent text-slate-400 hover:text-white'
-              }`}
+                }`}
             >
               <Truck className="w-4 h-4" />
               <span>Incoming Buyer Orders ({sellerData.incoming_orders?.length || 0})</span>
@@ -346,11 +345,10 @@ export function SellerDashboardModal({
 
             <button
               onClick={() => setActiveTab('catalog')}
-              className={`py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center gap-2 ${
-                activeTab === 'catalog'
+              className={`py-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center gap-2 ${activeTab === 'catalog'
                   ? 'border-amber-500 text-amber-400'
                   : 'border-transparent text-slate-400 hover:text-white'
-              }`}
+                }`}
             >
               <Package className="w-4 h-4" />
               <span>Catalog Management & Prices ({sellerData.total_listed_books})</span>
@@ -377,39 +375,35 @@ export function SellerDashboardModal({
           ) : activeTab === 'orders' ? (
             /* TAB 1: INCOMING BUYER ORDERS & FULFILLMENT */
             <div className="space-y-4">
-              
+
               {/* Order Filter Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800">
                   <button
                     onClick={() => setOrderFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      orderFilter === 'all' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${orderFilter === 'all' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                      }`}
                   >
                     All Orders ({sellerData.incoming_orders?.length || 0})
                   </button>
                   <button
                     onClick={() => setOrderFilter('pending')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      orderFilter === 'pending' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${orderFilter === 'pending' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                      }`}
                   >
                     Awaiting Action ({sellerData.pending_fulfillments})
                   </button>
                   <button
                     onClick={() => setOrderFilter('shipped')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      orderFilter === 'shipped' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${orderFilter === 'shipped' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                      }`}
                   >
                     In Transit
                   </button>
                   <button
                     onClick={() => setOrderFilter('delivered')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                      orderFilter === 'delivered' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${orderFilter === 'delivered' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                      }`}
                   >
                     Completed
                   </button>
@@ -432,7 +426,9 @@ export function SellerDashboardModal({
               ) : (
                 <div className="space-y-4">
                   {filteredOrders.map((ord) => {
-                    const isPaid = ord.payment_status === 'paid' || ['bkash', 'nagad', 'rocket'].includes(ord.payment_method?.toLowerCase());
+                    const isPaid = ord.payment_status === 'paid';
+                    const isCancelled = ord.status === 'cancelled' || ord.payment_status === 'failed';
+                    const hasSubmittedTrx = Boolean(ord.transaction_id && !isPaid && !isCancelled);
                     const isUpdating = updatingOrderId === ord.order_id;
 
                     return (
@@ -460,27 +456,34 @@ export function SellerDashboardModal({
                           <div className="flex items-center gap-2">
                             {/* Payment Status Badge */}
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wide border ${
-                                isPaid
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 uppercase tracking-wide border ${isPaid
                                   ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                                  : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                              }`}
+                                  : isCancelled
+                                    ? 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                                    : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                                }`}
                             >
                               <ShieldCheck className="w-3.5 h-3.5" />
-                              {isPaid ? 'Payment Cleared' : 'Pending Payment'} ({ord.payment_method.toUpperCase()})
+                              {isPaid
+                                ? 'Payment Approved'
+                                : isCancelled
+                                  ? 'Cancelled / Failed'
+                                  : hasSubmittedTrx
+                                    ? 'Awaiting Admin Approval'
+                                    : 'Pending Payment'}{' '}
+                              ({ord.payment_method.toUpperCase()})
                             </span>
 
                             {/* Fulfillment Status Badge */}
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${
-                                ord.status === 'delivered'
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${ord.status === 'delivered'
                                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                                   : ord.status === 'shipped'
-                                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                                  : ord.status === 'processing'
-                                  ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-                                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                              }`}
+                                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                                    : ord.status === 'processing'
+                                      ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                }`}
                             >
                               {ord.status}
                             </span>
@@ -765,13 +768,12 @@ export function SellerDashboardModal({
                             ) : (
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    book.stock === 0
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${book.stock === 0
                                       ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                                       : book.stock <= 3
-                                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                      : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                  }`}
+                                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                    }`}
                                 >
                                   {book.stock} in stock
                                 </span>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { orderService } from '../services/api';
 import folioverseLogo from '../assets/projects/folioverse_logo.jpg';
 import {
   BookOpen,
@@ -44,9 +45,36 @@ export const Navbar = ({
   const { totalItems, subtotal, openCart } = useCart();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [literatureMenuOpen, setLiteratureMenuOpen] = useState(false);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
+
+  // Poll pending Send Money verifications badge for Store Administrators
+  useEffect(() => {
+    if (!isAuthenticated || !isAdmin) {
+      setPendingApprovalCount(0);
+      return;
+    }
+    let active = true;
+    const fetchPendingCount = async () => {
+      try {
+        const res = await orderService.getAdminSummary();
+        if (active) {
+          setPendingApprovalCount(res.data?.pending_verifications_count || 0);
+        }
+      } catch {
+        // Ignore silent badge refresh errors
+      }
+    };
+    fetchPendingCount();
+    const timer = setInterval(fetchPendingCount, 25000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [isAuthenticated, isAdmin, location.pathname]);
 
   // Close dropdown on escape key
   useEffect(() => {
@@ -161,11 +189,10 @@ export const Navbar = ({
             <div className="relative">
               <button
                 onClick={() => setCategoryDropdownOpen(!categoryDropdownOpen)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all border ${
-                  selectedCategory || selectedSubcategory
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all border ${selectedCategory || selectedSubcategory
                     ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300 shadow-sm'
                     : 'bg-slate-900/80 border-slate-700/80 text-slate-200 hover:text-white hover:border-slate-600'
-                }`}
+                  }`}
               >
                 <BookOpen className="w-4 h-4 text-cyan-400" />
                 <span className="truncate max-w-[140px]">
@@ -181,9 +208,8 @@ export const Navbar = ({
                   </span>
                 ) : (
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
-                      categoryDropdownOpen ? 'rotate-180' : ''
-                    }`}
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${categoryDropdownOpen ? 'rotate-180' : ''
+                      }`}
                   />
                 )}
               </button>
@@ -224,11 +250,10 @@ export const Navbar = ({
                             <button
                               key={sub}
                               onClick={() => handleCategoryClick(cat.name, sub)}
-                              className={`w-full text-left text-[11px] truncate transition-colors block py-0.5 ${
-                                selectedSubcategory === sub
+                              className={`w-full text-left text-[11px] truncate transition-colors block py-0.5 ${selectedSubcategory === sub
                                   ? 'text-cyan-300 font-bold'
                                   : 'text-slate-400 hover:text-cyan-300'
-                              }`}
+                                }`}
                             >
                               {sub}
                             </button>
@@ -248,11 +273,10 @@ export const Navbar = ({
                   setLiteratureMenuOpen(!literatureMenuOpen);
                   setCategoryDropdownOpen(false);
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
-                  selectedCategory === 'Literature & Novel'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${selectedCategory === 'Literature & Novel'
                     ? 'bg-gradient-to-r from-emerald-500/20 to-indigo-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
                     : 'bg-slate-900/60 border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800/80'
-                }`}
+                  }`}
                 title="Literature Menu"
               >
                 <span>📚 Literature</span>
@@ -266,11 +290,10 @@ export const Navbar = ({
                       handleCategoryClick('Literature & Novel', '');
                       setLiteratureMenuOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-between ${
-                      selectedCategory === 'Literature & Novel' && !selectedSubcategory
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-between ${selectedCategory === 'Literature & Novel' && !selectedSubcategory
                         ? 'bg-cyan-500/20 text-cyan-300'
                         : 'text-slate-200 hover:text-white hover:bg-slate-800/80'
-                    }`}
+                      }`}
                   >
                     <span>All Literature & Novels</span>
                     <span className="text-[10px] text-slate-500">View All</span>
@@ -281,11 +304,10 @@ export const Navbar = ({
                       handleCategoryClick('Literature & Novel', 'Bengali Literature');
                       setLiteratureMenuOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors flex items-center justify-between ${
-                      selectedSubcategory === 'Bengali Literature'
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors flex items-center justify-between ${selectedSubcategory === 'Bengali Literature'
                         ? 'bg-emerald-500/20 text-emerald-300 font-bold'
                         : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-                    }`}
+                      }`}
                   >
                     <span>🇧🇩 Bengali Literature</span>
                     <span className="text-[10px] text-emerald-400">Classics</span>
@@ -295,11 +317,10 @@ export const Navbar = ({
                       handleCategoryClick('Literature & Novel', 'English Literature');
                       setLiteratureMenuOpen(false);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors flex items-center justify-between ${
-                      selectedSubcategory === 'English Literature'
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors flex items-center justify-between ${selectedSubcategory === 'English Literature'
                         ? 'bg-indigo-500/20 text-indigo-300 font-bold'
                         : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-                    }`}
+                      }`}
                   >
                     <span>🇬🇧 English Literature</span>
                     <span className="text-[10px] text-indigo-400">World</span>
@@ -323,6 +344,14 @@ export const Navbar = ({
                   <>
                     <Shield className="w-3.5 h-3.5 text-purple-400" />
                     <span>Admin Dashboard</span>
+                    {pendingApprovalCount > 0 && (
+                      <span
+                        className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black leading-none animate-pulse"
+                        title={`${pendingApprovalCount} Send Money payment(s) awaiting approval`}
+                      >
+                        {pendingApprovalCount}
+                      </span>
+                    )}
                   </>
                 ) : isSeller ? (
                   <>
@@ -353,11 +382,10 @@ export const Navbar = ({
             {/* Theme Toggle Button (Icon only) */}
             <button
               onClick={toggleTheme}
-              className={`p-2.5 rounded-xl border transition-all shadow-sm active:scale-95 flex items-center justify-center ${
-                theme === 'bright'
+              className={`p-2.5 rounded-xl border transition-all shadow-sm active:scale-95 flex items-center justify-center ${theme === 'bright'
                   ? 'bg-purple-100 hover:bg-purple-200 text-purple-800 border-purple-300 shadow-purple-500/10'
                   : 'bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 border-purple-500/40 shadow-purple-500/25'
-              }`}
+                }`}
               title="Toggle Theme"
               aria-label="Toggle Theme"
             >
@@ -452,11 +480,10 @@ export const Navbar = ({
             {/* Mobile Theme Toggle Button */}
             <button
               onClick={toggleTheme}
-              className={`p-2 rounded-xl border transition-all active:scale-95 ${
-                theme === 'bright'
+              className={`p-2 rounded-xl border transition-all active:scale-95 ${theme === 'bright'
                   ? 'bg-purple-100 text-purple-700 border-purple-300'
                   : 'bg-purple-950/60 text-purple-300 border-purple-500/40'
-              }`}
+                }`}
               aria-label="Toggle Theme"
               title="Toggle Theme"
             >
@@ -600,18 +627,22 @@ export const Navbar = ({
                         if (onOpenBuyerDashboard) onOpenBuyerDashboard();
                       }
                     }}
-                    className={`flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-900 border font-bold text-xs transition-all ${
-                      isAdmin
+                    className={`flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-900 border font-bold text-xs transition-all ${isAdmin
                         ? 'border-purple-500/30 text-purple-300 hover:bg-purple-950/40'
                         : isSeller
-                        ? 'border-amber-500/30 text-amber-300 hover:bg-amber-950/40'
-                        : 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-950/40'
-                    }`}
+                          ? 'border-amber-500/30 text-amber-300 hover:bg-amber-950/40'
+                          : 'border-emerald-500/30 text-emerald-300 hover:bg-emerald-950/40'
+                      }`}
                   >
                     {isAdmin ? (
                       <>
                         <Shield className="w-4 h-4 text-purple-400" />
                         <span>Admin Dashboard</span>
+                        {pendingApprovalCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black leading-none">
+                            {pendingApprovalCount}
+                          </span>
+                        )}
                       </>
                     ) : isSeller ? (
                       <>
@@ -661,11 +692,10 @@ export const Navbar = ({
                     <div key={cat.name} className="space-y-1">
                       <button
                         onClick={() => handleCategoryClick(cat.name, '')}
-                        className={`w-full p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between ${
-                          selectedCategory === cat.name
+                        className={`w-full p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between ${selectedCategory === cat.name
                             ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
                             : 'bg-slate-900 border-slate-800 text-slate-300'
-                        }`}
+                          }`}
                       >
                         <span className="flex items-center gap-1.5">
                           <span>{cat.icon}</span>
@@ -678,21 +708,19 @@ export const Navbar = ({
                         <div className="grid grid-cols-2 gap-1.5 pl-3 pt-0.5">
                           <button
                             onClick={() => handleCategoryClick('Literature & Novel', 'Bengali Literature')}
-                            className={`p-2 rounded-lg text-left text-[11px] font-semibold border transition-all ${
-                              selectedSubcategory === 'Bengali Literature'
+                            className={`p-2 rounded-lg text-left text-[11px] font-semibold border transition-all ${selectedSubcategory === 'Bengali Literature'
                                 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
                                 : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
-                            }`}
+                              }`}
                           >
                             🇧🇩 Bengali Lit.
                           </button>
                           <button
                             onClick={() => handleCategoryClick('Literature & Novel', 'English Literature')}
-                            className={`p-2 rounded-lg text-left text-[11px] font-semibold border transition-all ${
-                              selectedSubcategory === 'English Literature'
+                            className={`p-2 rounded-lg text-left text-[11px] font-semibold border transition-all ${selectedSubcategory === 'English Literature'
                                 ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
                                 : 'bg-slate-900/80 border-slate-800 text-slate-400 hover:text-slate-200'
-                            }`}
+                              }`}
                           >
                             🇬🇧 English Lit.
                           </button>

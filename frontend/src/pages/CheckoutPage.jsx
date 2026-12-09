@@ -115,18 +115,19 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
       total_amount: activeOrder.total_amount || paymentResult.amount,
       customer_name: customerName,
       customer_email: customerEmail,
+      customer_phone: paymentResult.sender_number || customerPhone,
       shipping_address: shippingAddress,
       payment_method: gatewayModal.provider,
-      payment_status: 'paid',
+      payment_status: paymentResult.payment_status || 'pending',
       transaction_id: paymentResult.transaction_id,
     };
     setConfirmedOrder(finalOrder);
     clearCart();
     if (addToast) {
       addToast(
-        `Payment verified via ${gatewayModal.provider.toUpperCase()} (TXN: ${paymentResult.transaction_id})`,
+        `${gatewayModal.provider.toUpperCase()} TrxID ${paymentResult.transaction_id} submitted! Awaiting Admin verification.`,
         'success',
-        'Payment Complete'
+        'Payment Proof Sent'
       );
     }
     if (onOrderPlaced) onOrderPlaced(finalOrder);
@@ -147,15 +148,28 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
           </div>
 
           <div>
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">
-              Order Confirmed
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-3">
-              Thank you for your purchase!
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              Your order has been recorded in the FolioVerse database.
-            </p>
+              <span
+                className={`text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider ${confirmedOrder.payment_status === 'paid'
+                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                    : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                  }`}
+              >
+                {confirmedOrder.payment_status === 'paid'
+                  ? 'Order Confirmed & Paid'
+                  : confirmedOrder.payment_method === 'cod'
+                    ? 'Order Confirmed (COD)'
+                    : 'Submitted • Pending Admin Approval'}
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-3">
+                {confirmedOrder.payment_status === 'paid' || confirmedOrder.payment_method === 'cod'
+                  ? 'Thank you for your purchase!'
+                  : 'Payment Details Submitted!'}
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                {confirmedOrder.payment_method === 'cod'
+                  ? 'Your Cash on Delivery order has been recorded in the FolioVerse database.'
+                  : 'Our Store Admin will verify your Send Money Transaction ID sent to 01305491964 and approve your order shortly.'}
+              </p>
           </div>
 
           <div className="p-5 bg-slate-950/60 rounded-2xl border border-slate-800 text-left space-y-3 text-xs sm:text-sm">
@@ -182,7 +196,7 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
               </div>
             )}
             <div className="flex justify-between pt-1 text-base font-bold text-white">
-              <span>Total Paid:</span>
+              <span>{confirmedOrder.payment_status === 'paid' ? 'Total Paid:' : 'Payable Total:'}</span>
               <span className="text-emerald-400 font-black">৳{parseFloat(confirmedOrder.total_amount).toFixed(2)}</span>
             </div>
           </div>
@@ -326,11 +340,10 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('bkash')}
-                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${
-                    paymentMethod === 'bkash'
+                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${paymentMethod === 'bkash'
                       ? 'bg-[#E2136E]/15 border-[#E2136E] text-white shadow-lg shadow-[#E2136E]/20'
                       : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <div className="w-8 h-8 rounded-full bg-[#E2136E] text-white font-extrabold flex items-center justify-center text-xs">
                     bK
@@ -343,11 +356,10 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('nagad')}
-                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${
-                    paymentMethod === 'nagad'
+                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${paymentMethod === 'nagad'
                       ? 'bg-[#F7931E]/15 border-[#F7931E] text-white shadow-lg shadow-[#F7931E]/20'
                       : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <div className="w-8 h-8 rounded-full bg-[#F7931E] text-white font-extrabold flex items-center justify-center text-xs">
                     Ng
@@ -360,11 +372,10 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('rocket')}
-                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${
-                    paymentMethod === 'rocket'
+                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${paymentMethod === 'rocket'
                       ? 'bg-[#8C3494]/15 border-[#8C3494] text-white shadow-lg shadow-[#8C3494]/20'
                       : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <div className="w-8 h-8 rounded-full bg-[#8C3494] text-white font-extrabold flex items-center justify-center text-xs">
                     Rk
@@ -377,11 +388,10 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('cod')}
-                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${
-                    paymentMethod === 'cod'
+                  className={`p-4 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-2 ${paymentMethod === 'cod'
                       ? 'bg-emerald-500/15 border-emerald-500 text-white shadow-lg shadow-emerald-500/20'
                       : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <div className="w-8 h-8 rounded-full bg-emerald-500 text-white font-extrabold flex items-center justify-center text-xs">
                     COD
@@ -396,8 +406,8 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
                   <span>Pay upon receiving your books. Please keep exact cash ready for the delivery rider.</span>
                 ) : (
                   <span>
-                    You will be directed to the interactive{' '}
-                    <strong className="text-white uppercase">{paymentMethod}</strong> gateway to authorize SMS OTP and enter your PIN.
+                    Send Money via <strong className="text-white uppercase">{paymentMethod}</strong> to{' '}
+                    <strong className="font-mono text-cyan-300">01305491964</strong>, then submit your sender mobile number and Transaction ID (TrxID) for Admin approval.
                   </span>
                 )}
               </div>

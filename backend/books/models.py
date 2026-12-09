@@ -216,6 +216,7 @@ class PaymentTransaction(models.Model):
 
     STATUS_CHOICES = [
         ('INITIATED', 'Session Initiated'),
+        ('PENDING_VERIFICATION', 'Awaiting Admin Verification'),
         ('OTP_SENT', 'OTP Dispatched'),
         ('OTP_VERIFIED', 'OTP Verified'),
         ('PAID', 'Payment Cleared'),

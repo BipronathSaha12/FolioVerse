@@ -1,36 +1,25 @@
-import random
+import re
 import time
 from abc import ABC, abstractmethod
 from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
-from .models import Order, PaymentTransaction
+from .models import Book, Order, PaymentTransaction
+from .redis_inventory import RedisInventoryManager
 
 
 class PaymentGatewayProvider(ABC):
     """
     Abstract Strategy Interface for Mobile Financial Services Payment Gateways.
-    Standardizes initiation, OTP dispatch, OTP verification, PIN confirmation, and QR scan handling.
+    Standardizes initiation, manual Send Money proof submission, and cancellation.
     """
 
     @abstractmethod
-    def initiate(self, order_id, provider, amount, customer_phone=""):
+    def initiate(self, order_id, provider, amount=None, customer_phone=""):
         pass
 
     @abstractmethod
-    def send_otp(self, session_id, phone):
-        pass
-
-    @abstractmethod
-    def verify_otp(self, session_id, otp_code):
-        pass
-
-    @abstractmethod
-    def confirm_pin(self, session_id, pin):
-        pass
-
-    @abstractmethod
-    def simulate_qr_scan(self, session_id):
+    def submit_manual_payment(self, session_id, sender_number, transaction_id):
         pass
 
     @abstractmethod
@@ -40,35 +29,40 @@ class PaymentGatewayProvider(ABC):
 
 class SimulatorGatewayProvider(PaymentGatewayProvider):
     """
-    High-Fidelity MFS Sandbox Engine simulating bKash, Nagad, and Rocket banking lifecycle.
+    Manual Send Money MFS Gateway Engine for bKash, Nagad, and Rocket.
     Features:
-    - Session management with 10-minute expiry
-    - Carrier SMS OTP dispatch (6-digit code with 2-minute validity)
-    - 5-digit encrypted PIN verification
-    - Dynamic QR code generation for mobile banking app scanning
-    - Concurrency-safe atomic settlement with inventory confirmation
+    - Authoritative merchant Send Money number (01305491964) across bKash, Nagad & Rocket
+    - Session management with 10-minute expiry enforcing database order.total_amount
+    - Strict validation of buyer sender mobile number and unique Transaction ID (TrxID)
+    - Keeps orders in 'pending' payment_status until Store Admin verifies & approves
+    - Restores reserved PostgreSQL & Redis inventory automatically on session cancellation
     """
+
+    MERCHANT_NUMBER = '01305491964'
 
     PROVIDER_CONFIG = {
         'bkash': {
             'name': 'bKash',
             'short_code': '16247',
             'theme_color': '#E2136E',
-            'merchant_number': '01888990011',
+            'merchant_number': '01305491964',
+            'account_type': 'Personal (Send Money)',
             'prefix': 'BKASH',
         },
         'nagad': {
             'name': 'Nagad',
             'short_code': '16167',
             'theme_color': '#F7931E',
-            'merchant_number': '01688990022',
+            'merchant_number': '01305491964',
+            'account_type': 'Personal (Send Money)',
             'prefix': 'NAGAD',
         },
         'rocket': {
             'name': 'Rocket',
             'short_code': '16216',
             'theme_color': '#8C3494',
-            'merchant_number': '01788990033',
+            'merchant_number': '01305491964',
+            'account_type': 'Personal (Send Money)',
             'prefix': 'ROCKET',
         },
     }
@@ -102,42 +96,26 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
 
         return txn
 
-    def _finalize_payment(self, txn, trx_kind, message_suffix):
+    def _restore_order_inventory_and_cancel(self, order):
         """
-        Atomically marks both PaymentTransaction and its parent Order as PAID.
+        Cancels an unpaid pending order and restores all reserved inventory in PostgreSQL and Redis.
         Must be invoked inside an active transaction.atomic() block.
         """
-        if txn.order.payment_status == 'paid':
-            raise ValueError(f"Order #{txn.order.order_number} has already been paid.")
+        locked_order = Order.objects.select_for_update().get(pk=order.pk)
+        if locked_order.status == 'cancelled' or locked_order.payment_status == 'paid':
+            return False
 
-        cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
-        generated_trx = (
-            f"{cfg['prefix']}-{trx_kind}-{int(time.time() % 1000000):06d}"
-            f"{random.randint(10, 99)}"
-        )
+        for item in locked_order.items.select_related('book').all():
+            if item.book_id:
+                book = Book.objects.select_for_update().get(pk=item.book_id)
+                book.stock += item.quantity
+                book.save()
+                RedisInventoryManager.warm_stock(book.id, book.stock)
 
-        txn.transaction_id = generated_trx
-        txn.status = 'PAID'
-        txn.save()
-
-        order = txn.order
-        order.payment_method = txn.provider
-        order.payment_status = 'paid'
-        order.transaction_id = generated_trx
-        order.status = 'confirmed'
-        order.save()
-
-        return {
-            "session_id": str(txn.session_id),
-            "status": "PAID",
-            "transaction_id": generated_trx,
-            "order_number": order.order_number,
-            "provider": txn.provider,
-            "provider_name": cfg['name'],
-            "amount": str(txn.amount),
-            "paid_at": timezone.now().isoformat(),
-            "message": f"Payment of ৳{txn.amount} {message_suffix.format(provider_name=cfg['name'])}",
-        }
+        locked_order.status = 'cancelled'
+        locked_order.payment_status = 'failed'
+        locked_order.save(update_fields=['status', 'payment_status', 'updated_at'])
+        return True
 
     def initiate(self, order_id, provider, amount=None, customer_phone=""):
         provider = provider.lower()
@@ -156,8 +134,11 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         if order.total_amount <= 0:
             raise ValueError("Order total amount must be greater than zero.")
 
-        # Clean existing non-settled transactions for this order before creating a fresh session
-        PaymentTransaction.objects.filter(order=order, status__in=['INITIATED', 'OTP_SENT', 'OTP_VERIFIED']).delete()
+        # Clean existing non-settled sessions for this order before issuing a new session
+        PaymentTransaction.objects.filter(
+            order=order,
+            status__in=['INITIATED', 'OTP_SENT', 'OTP_VERIFIED', 'PENDING_VERIFICATION'],
+        ).delete()
 
         # Always enforce authoritative database order.total_amount (never trust client-supplied amount)
         txn = PaymentTransaction.objects.create(
@@ -170,7 +151,7 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
 
         cfg = self.PROVIDER_CONFIG[provider]
         qr_payload = (
-            f"mfs://pay?provider={provider}&merchant={cfg['merchant_number']}"
+            f"mfs://send?provider={provider}&recipient={cfg['merchant_number']}"
             f"&amount={txn.amount}&order={order.order_number}&session={txn.session_id}"
         )
 
@@ -182,6 +163,8 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
             "provider_name": cfg['name'],
             "theme_color": cfg['theme_color'],
             "short_code": cfg['short_code'],
+            "merchant_number": cfg['merchant_number'],
+            "account_type": cfg['account_type'],
             "amount": str(txn.amount),
             "customer_phone": txn.customer_phone,
             "status": txn.status,
@@ -189,107 +172,109 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
             "expires_in_seconds": 600,
         }
 
-    def send_otp(self, session_id, phone):
-        txn = self._get_active_transaction(session_id)
-
-        clean_phone = ''.join(c for c in phone if c.isdigit())
+    def submit_manual_payment(self, session_id, sender_number, transaction_id):
+        """
+        Records buyer's manual Send Money proof (sender mobile number + MFS TrxID).
+        Keeps Order.payment_status='pending' so Store Admin verifies and approves it.
+        """
+        clean_phone = ''.join(c for c in str(sender_number or '') if c.isdigit())
         if len(clean_phone) < 11:
-            raise ValueError("Valid 11-digit Bangladeshi mobile number required (e.g. 017XXXXXXXX).")
+            raise ValueError("Please enter your valid 11-digit sender mobile number (e.g. 017XXXXXXXX).")
 
-        # Generate realistic 6-digit OTP
-        generated_otp = f"{random.randint(100000, 999999)}"
-        txn.customer_phone = clean_phone
-        txn.otp_code = generated_otp
-        txn.otp_expires_at = timezone.now() + timedelta(minutes=2)
-        txn.otp_attempts = 0
-        txn.status = 'OTP_SENT'
-        txn.save()
+        clean_trx = str(transaction_id or '').strip().upper()
+        if len(clean_trx) < 6 or len(clean_trx) > 64 or not re.match(r'^[A-Z0-9\-_]+$', clean_trx):
+            raise ValueError("Please enter a valid Transaction ID (at least 6 alphanumeric characters from your SMS/app).")
 
-        cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
-        sms_text = (
-            f"{cfg['name']} Verification: Your FolioVerse OTP is {generated_otp}. "
-            f"Valid for 2 minutes. Do NOT disclose this OTP to anyone."
+        with transaction.atomic():
+            txn = self._get_active_transaction(session_id, for_update=True)
+            if txn.order.payment_status == 'paid':
+                raise ValueError(f"Order #{txn.order.order_number} has already been paid.")
+            if txn.order.status == 'cancelled':
+                raise ValueError(f"Order #{txn.order.order_number} has been cancelled.")
+
+            # Prevent reuse of the same Transaction ID across different orders
+            duplicate_exists = (
+                Order.objects.filter(transaction_id__iexact=clean_trx)
+                .exclude(pk=txn.order_id)
+                .exclude(status='cancelled')
+                .exists()
+            )
+            if duplicate_exists:
+                raise ValueError(f"Transaction ID '{clean_trx}' has already been used for another order.")
+
+            cfg = self.PROVIDER_CONFIG.get(txn.provider, self.PROVIDER_CONFIG['bkash'])
+
+            txn.customer_phone = clean_phone
+            txn.transaction_id = clean_trx
+            txn.status = 'PENDING_VERIFICATION'
+            txn.save()
+
+            order = txn.order
+            order.payment_method = txn.provider
+            order.payment_status = 'pending'  # Awaits Admin verification & approval
+            order.transaction_id = clean_trx
+            order.customer_phone = clean_phone
+            order.status = 'confirmed'
+            order.save()
+
+        return {
+            "session_id": str(txn.session_id),
+            "status": "PENDING_VERIFICATION",
+            "payment_status": "pending",
+            "transaction_id": clean_trx,
+            "sender_number": clean_phone,
+            "merchant_number": cfg['merchant_number'],
+            "order_number": order.order_number,
+            "provider": txn.provider,
+            "provider_name": cfg['name'],
+            "amount": str(txn.amount),
+            "submitted_at": timezone.now().isoformat(),
+            "message": (
+                f"{cfg['name']} payment proof (TrxID: {clean_trx}) submitted to Store Admin "
+                f"for verification against {cfg['merchant_number']}."
+            ),
+        }
+
+    def send_otp(self, session_id, phone):
+        raise ValueError(
+            f"Simulated OTP is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID."
         )
 
-        return {
-            "session_id": str(txn.session_id),
-            "status": txn.status,
-            "customer_phone": clean_phone,
-            "otp_code": generated_otp,  # Delivered for developer sandbox / on-screen SMS toast
-            "sms_sender": cfg['short_code'],
-            "sms_message": sms_text,
-            "valid_for_seconds": 120,
-        }
-
     def verify_otp(self, session_id, otp_code):
-        txn = self._get_active_transaction(session_id)
-
-        if txn.status != 'OTP_SENT':
-            raise ValueError("Please request an SMS OTP before verifying.")
-
-        if txn.otp_attempts >= 3:
-            txn.status = 'FAILED'
-            txn.save()
-            raise ValueError("Too many incorrect OTP attempts. Session locked for your security.")
-
-        if not txn.is_otp_valid(otp_code):
-            txn.otp_attempts += 1
-            if txn.otp_attempts >= 3:
-                txn.status = 'FAILED'
-            txn.save()
-            remaining = max(0, 3 - txn.otp_attempts)
-            raise ValueError(f"Incorrect OTP entered. {remaining} attempt(s) remaining.")
-
-        txn.status = 'OTP_VERIFIED'
-        txn.save()
-
-        return {
-            "session_id": str(txn.session_id),
-            "status": txn.status,
-            "message": "OTP verified successfully. Please enter your secret MFS PIN.",
-        }
+        raise ValueError(
+            f"Simulated OTP is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID."
+        )
 
     def confirm_pin(self, session_id, pin):
-        clean_pin = str(pin).strip()
-        if len(clean_pin) < 4 or len(clean_pin) > 6 or not clean_pin.isdigit():
-            raise ValueError("MFS PIN must be 4 or 5 numeric digits.")
-
-        with transaction.atomic():
-            txn = self._get_active_transaction(session_id, for_update=True)
-
-            # Enforce strict state machine: OTP must be verified prior to PIN confirmation
-            if txn.status != 'OTP_VERIFIED':
-                raise ValueError("OTP verification is required before confirming your MFS PIN.")
-
-            # Simulate PIN security checks
-            if clean_pin in ['0000', '1111', '00000', '11111']:
-                txn.pin_attempts += 1
-                if txn.pin_attempts >= 3:
-                    txn.status = 'FAILED'
-                txn.save()
-                raise ValueError("Trivial PINs (e.g. 0000/1111) are rejected by MFS core banking security.")
-
-            return self._finalize_payment(txn, "TXN", "successfully settled via {provider_name} Gateway.")
+        raise ValueError(
+            f"Simulated PIN settlement is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID for Admin approval."
+        )
 
     def simulate_qr_scan(self, session_id):
-        """
-        Simulates an instant approval event triggered from the buyer's smartphone app.
-        """
-        with transaction.atomic():
-            txn = self._get_active_transaction(session_id, for_update=True)
-            return self._finalize_payment(txn, "APPQR", "confirmed via {provider_name} Mobile App QR Scan.")
+        raise ValueError(
+            f"Simulated QR auto-settlement is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID for Admin approval."
+        )
 
     def cancel(self, session_id):
-        try:
-            txn = PaymentTransaction.objects.get(session_id=session_id)
-            if txn.status != 'PAID':
+        with transaction.atomic():
+            try:
+                txn = PaymentTransaction.objects.select_related('order').select_for_update().get(session_id=session_id)
+            except PaymentTransaction.DoesNotExist:
+                return {"status": "CANCELLED", "restored_stock": False}
+
+            restored = False
+            if txn.status not in ('PAID', 'PENDING_VERIFICATION'):
                 txn.status = 'CANCELLED'
-                txn.save()
-                return {"session_id": str(txn.session_id), "status": "CANCELLED"}
-        except PaymentTransaction.DoesNotExist:
-            pass
-        return {"status": "CANCELLED"}
+                txn.save(update_fields=['status'])
+                if txn.order and not txn.order.transaction_id:
+                    restored = self._restore_order_inventory_and_cancel(txn.order)
+            return {
+                "session_id": str(txn.session_id),
+                "status": txn.status,
+                "order_id": txn.order_id,
+                "restored_stock": restored,
+            }
 
 
-# Factory singleton for easy swapping to SSLCommerz or bKash Direct later
+# Factory singleton for easy swapping to automated PGW webhooks later
 gateway_provider = SimulatorGatewayProvider()

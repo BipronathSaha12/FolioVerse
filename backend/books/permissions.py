@@ -44,10 +44,10 @@ class IsOrderParticipantOrAdmin(permissions.BasePermission):
     def has_permission(self, request, view):
         if view.action == 'create':
             return True
-        # Gateway and atomic payment callbacks use session verification
+        # Gateway payment proof submission and cancellation use unguessable UUID session_id
         if view.action in [
-            'process_payment',
             'gateway_initiate',
+            'gateway_submit_payment',
             'gateway_send_otp',
             'gateway_verify_otp',
             'gateway_confirm_pin',

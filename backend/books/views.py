@@ -114,7 +114,8 @@ class BookViewSet(viewsets.ModelViewSet):
                 shipping_address = (request.data.get('shipping_address') or '').strip() or 'Standard Courier Delivery'
                 payment_method = (request.data.get('payment_method') or 'cod').lower()
                 transaction_id = (request.data.get('transaction_id') or '').strip()
-                initial_pay_status = 'paid' if (transaction_id or payment_method in ['bkash', 'nagad', 'rocket']) else 'pending'
+                # All orders start as 'pending' payment_status until verified/approved by Admin (MFS) or paid on delivery (COD)
+                initial_pay_status = 'pending'
 
                 item_subtotal = Decimal(str(book.price)) * quantity
                 order_number = f"FV-ORD-{int(time.time())}-{random.randint(1000, 9999)}"
@@ -305,14 +306,10 @@ class OrderViewSet(viewsets.ModelViewSet):
             Q(user=target_user) | Q(customer_email__iexact=target_user.email)
         ) if target_user else Order.objects.none()
 
-        cleared_order_filter = (
-            Q(payment_status='paid') |
-            Q(status='delivered') |
-            Q(payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET'])
-        )
+        cleared_order_filter = Q(payment_status='paid') | Q(status='delivered')
 
         # 1. Headline buyer metrics aggregated at SQL level
-        order_metrics = orders_qs.aggregate(
+        order_metrics = orders_qs.exclude(status='cancelled').aggregate(
             total_orders=Count('id'),
             total_spent=Sum('total_amount'),
             cleared_payment_amount=Sum('total_amount', filter=cleared_order_filter),
@@ -323,11 +320,11 @@ class OrderViewSet(viewsets.ModelViewSet):
         cleared_payment_amount = order_metrics['cleared_payment_amount'] or Decimal('0.00')
 
         # 2. Aggregations over OrderItems belonging to this buyer's orders
-        buyer_items = OrderItem.objects.filter(order__in=orders_qs) if target_user else OrderItem.objects.none()
+        buyer_items = OrderItem.objects.filter(order__in=orders_qs).exclude(order__status='cancelled') if target_user else OrderItem.objects.none()
 
         item_metrics = buyer_items.aggregate(
             total_books_ordered=Sum('quantity'),
-            total_books_cleared=Sum('quantity', filter=Q(order__payment_status='paid') | Q(order__status='delivered') | Q(order__payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET']))
+            total_books_cleared=Sum('quantity', filter=Q(order__payment_status='paid') | Q(order__status='delivered'))
         )
         total_books_ordered = item_metrics['total_books_ordered'] or 0
         total_books_cleared = item_metrics['total_books_cleared'] or 0
@@ -350,9 +347,7 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         # 4. Database Group-By for cleared categories
         cat_cleared_rows = buyer_items.filter(
-            Q(order__payment_status='paid') |
-            Q(order__status='delivered') |
-            Q(order__payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET'])
+            Q(order__payment_status='paid') | Q(order__status='delivered')
         ).values('category').annotate(
             count=Sum('quantity'),
             total_amount=Sum('subtotal')
@@ -370,14 +365,15 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         # 5. Database Group-By for payment methods
         payment_breakdown_map = {
-            'bkash': {'label': 'bKash Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': True},
-            'nagad': {'label': 'Nagad Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': True},
-            'rocket': {'label': 'Rocket Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': True},
+            'bkash': {'label': 'bKash Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': False},
+            'nagad': {'label': 'Nagad Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': False},
+            'rocket': {'label': 'Rocket Mobile Banking', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': False},
             'cod': {'label': 'Cash on Delivery (COD)', 'orders': 0, 'books': 0, 'amount': Decimal('0.00'), 'cleared': False},
         }
 
-        pay_rows = orders_qs.values('payment_method').annotate(
+        pay_rows = orders_qs.exclude(status='cancelled').values('payment_method').annotate(
             orders_count=Count('id'),
+            paid_count=Count('id', filter=cleared_order_filter),
             total_amount=Sum('total_amount'),
             books_count=Sum('items__quantity')
         )
@@ -389,6 +385,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             payment_breakdown_map[m]['orders'] = r['orders_count']
             payment_breakdown_map[m]['books'] = r['books_count'] or 0
             payment_breakdown_map[m]['amount'] = r['total_amount'] or Decimal('0.00')
+            payment_breakdown_map[m]['cleared'] = bool(r['paid_count'])
 
         formatted_payment_breakdown = [
             {
@@ -469,8 +466,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         low_stock_count = book_metrics['low_stock_count'] or 0
         out_of_stock_count = book_metrics['out_of_stock_count'] or 0
 
-        # Database aggregation over seller sales metrics
-        sales_metrics = seller_items_qs.aggregate(
+        # Database aggregation over seller sales metrics (excluding cancelled orders)
+        sales_metrics = seller_items_qs.exclude(order__status='cancelled').aggregate(
             total_sold_units=Sum('quantity'),
             total_revenue=Sum('subtotal'),
         )
@@ -549,20 +546,23 @@ class OrderViewSet(viewsets.ModelViewSet):
         - Real-time customer orders with complete payment and item details.
         """
         all_orders = Order.objects.all().prefetch_related('items__book')
+        active_orders = all_orders.exclude(status='cancelled')
 
-        cleared_filter = (
-            Q(payment_status='paid') |
-            Q(status='delivered') |
-            Q(payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET'])
-        )
+        cleared_filter = Q(payment_status='paid') | Q(status='delivered')
 
-        order_metrics = all_orders.aggregate(
+        order_metrics = active_orders.aggregate(
             total_orders=Count('id'),
             total_revenue=Sum('total_amount'),
             cleared_revenue=Sum('total_amount', filter=cleared_filter),
             pending_orders=Count('id', filter=Q(status__in=['confirmed', 'processing'])),
             completed_orders=Count('id', filter=Q(status='delivered')),
         )
+
+        # Manual Send Money orders with submitted TrxID awaiting Admin verification & approval
+        pending_verifications_qs = active_orders.filter(
+            payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET'],
+            payment_status='pending',
+        ).exclude(transaction_id='').order_by('-id')
 
         catalog_metrics = Book.objects.aggregate(
             total_books=Count('id'),
@@ -571,8 +571,8 @@ class OrderViewSet(viewsets.ModelViewSet):
             out_of_stock=Count('id', filter=Q(stock=0)),
         )
 
-        # Payment methods breakdown
-        pay_rows = all_orders.values('payment_method').annotate(
+        # Payment methods breakdown (non-cancelled)
+        pay_rows = active_orders.values('payment_method').annotate(
             orders_count=Count('id'),
             total_amount=Sum('total_amount')
         ).order_by('-orders_count')
@@ -591,6 +591,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         total_sellers = UserProfile.objects.filter(role=UserProfile.Role.SELLER).count()
 
         recent_orders = OrderSerializer(all_orders.order_by('-id')[:50], many=True).data
+        pending_verifications = OrderSerializer(pending_verifications_qs[:30], many=True).data
 
         return Response({
             'total_orders': order_metrics['total_orders'] or 0,
@@ -598,6 +599,9 @@ class OrderViewSet(viewsets.ModelViewSet):
             'cleared_revenue': f"{(order_metrics['cleared_revenue'] or Decimal('0.00')):.2f}",
             'pending_orders': order_metrics['pending_orders'] or 0,
             'completed_orders': order_metrics['completed_orders'] or 0,
+            'pending_verifications_count': pending_verifications_qs.count(),
+            'pending_verifications': pending_verifications,
+            'merchant_number': gateway_provider.MERCHANT_NUMBER,
             'total_books': catalog_metrics['total_books'] or 0,
             'total_stock': catalog_metrics['total_stock'] or 0,
             'low_stock_count': catalog_metrics['low_stock'] or 0,
@@ -632,6 +636,17 @@ class OrderViewSet(viewsets.ModelViewSet):
         new_payment_status = request.data.get('payment_status')
         new_transaction_id = request.data.get('transaction_id')
 
+        # Only Store Administrators can approve MFS (bKash/Nagad/Rocket) payments as 'paid'
+        if (
+            not is_admin
+            and new_payment_status == 'paid'
+            and order.payment_method.lower() in ['bkash', 'nagad', 'rocket']
+        ):
+            return Response(
+                {"error": "Only Store Administrators can verify and approve bKash/Nagad/Rocket payments."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         valid_statuses = [c[0] for c in Order.ORDER_STATUS_CHOICES]
         if new_status:
             if new_status not in valid_statuses:
@@ -639,7 +654,6 @@ class OrderViewSet(viewsets.ModelViewSet):
                     {"error": f"Invalid order status '{new_status}'. Allowed: {', '.join(valid_statuses)}"},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-            order.status = new_status
 
         valid_pay_statuses = [c[0] for c in Order.PAYMENT_STATUS_CHOICES]
         if new_payment_status:
@@ -648,26 +662,41 @@ class OrderViewSet(viewsets.ModelViewSet):
                     {"error": f"Invalid payment status '{new_payment_status}'. Allowed: {', '.join(valid_pay_statuses)}"},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-            order.payment_status = new_payment_status
 
-        if new_transaction_id:
-            order.transaction_id = str(new_transaction_id).strip()
+        with transaction.atomic():
+            if new_status == 'cancelled' and order.status != 'cancelled' and order.payment_status != 'paid':
+                gateway_provider._restore_order_inventory_and_cancel(order)
+                order.refresh_from_db()
+                PaymentTransaction.objects.filter(order=order).exclude(status='PAID').update(status='CANCELLED')
+            else:
+                if new_status:
+                    order.status = new_status
+                if new_payment_status:
+                    order.payment_status = new_payment_status
+                    if new_payment_status == 'paid':
+                        PaymentTransaction.objects.filter(order=order).exclude(status='CANCELLED').update(
+                            status='PAID',
+                            transaction_id=order.transaction_id or '',
+                        )
+                if new_transaction_id:
+                    order.transaction_id = str(new_transaction_id).strip()
+                order.save()
 
-        order.save()
         return Response({
             "message": f"Order #{order.order_number} status updated to '{order.status}'.",
             "order": OrderSerializer(order).data
         }, status=status.HTTP_200_OK)
 
-    @action(detail=False, methods=['post'], url_path='process-payment', permission_classes=[permissions.AllowAny])
+    @action(detail=False, methods=['post'], url_path='process-payment', permission_classes=[permissions.IsAuthenticated])
     def process_payment(self, request):
         """
-        Automated API Payment Gateway endpoint for bKash, Nagad, and Rocket.
-        Executes mobile banking payment API verification without manual steps.
+        Authenticated manual payment proof submission endpoint for bKash, Nagad, and Rocket.
+        Stores sender mobile number & Transaction ID with payment_status='pending' for Admin approval.
+        Never marks orders 'paid' from client-supplied requests.
         """
         provider = (request.data.get('provider') or 'bkash').lower()
         account_number = (request.data.get('account_number') or '').strip()
-        amount = request.data.get('amount', '0.00')
+        transaction_id = (request.data.get('transaction_id') or '').strip().upper()
         order_id = request.data.get('order_id')
         order_number = request.data.get('order_number')
 
@@ -679,7 +708,7 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         if not account_number:
             return Response(
-                {"error": f"Please enter your {provider.upper()} registered mobile number (e.g. 017XXXXXXXX)."},
+                {"error": f"Please enter your {provider.upper()} sender mobile number (e.g. 017XXXXXXXX)."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -690,7 +719,11 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        txn_id = f"{provider.upper()}-TXN-{int(time.time() % 1000000):06d}{random.randint(10, 99)}"
+        if len(transaction_id) < 6:
+            return Response(
+                {"error": "Please enter the valid Transaction ID (TrxID) received after sending money."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         matching_order = None
         if order_id:
@@ -698,23 +731,35 @@ class OrderViewSet(viewsets.ModelViewSet):
         elif order_number:
             matching_order = Order.objects.filter(order_number=order_number).first()
 
-        if matching_order:
-            matching_order.payment_status = 'paid'
-            matching_order.payment_method = provider
-            matching_order.transaction_id = txn_id
-            matching_order.save(update_fields=['payment_status', 'payment_method', 'transaction_id'])
+        if not matching_order:
+            return Response({"error": "Matching order not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        is_admin = bool(request.user.is_staff or request.user.is_superuser)
+        is_owner = (matching_order.user == request.user) or (
+            request.user.email and matching_order.customer_email.lower() == request.user.email.lower()
+        )
+        if not (is_admin or is_owner):
+            return Response({"error": "You do not have permission to submit payment for this order."}, status=status.HTTP_403_FORBIDDEN)
+
+        matching_order.payment_status = 'pending'
+        matching_order.payment_method = provider
+        matching_order.transaction_id = transaction_id
+        matching_order.customer_phone = clean_num
+        matching_order.save(update_fields=['payment_status', 'payment_method', 'transaction_id', 'customer_phone'])
 
         return Response({
             "success": True,
-            "status": "PAID",
+            "status": "PENDING_VERIFICATION",
+            "payment_status": "pending",
             "provider": provider,
             "provider_name": "bKash" if provider == 'bkash' else "Nagad" if provider == 'nagad' else "Rocket",
+            "merchant_number": gateway_provider.MERCHANT_NUMBER,
             "account_number": clean_num,
-            "amount": amount,
+            "amount": str(matching_order.total_amount),
             "currency": "BDT",
-            "transaction_id": txn_id,
-            "order_number": matching_order.order_number if matching_order else None,
-            "message": f"Payment of ৳{amount} verified and completed via {provider.upper()} API Gateway.",
+            "transaction_id": transaction_id,
+            "order_number": matching_order.order_number,
+            "message": f"Send Money proof (TrxID: {transaction_id}) submitted for Admin verification.",
         }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], url_path='gateway-initiate', permission_classes=[permissions.AllowAny])
@@ -820,16 +865,45 @@ class OrderViewSet(viewsets.ModelViewSet):
         except Exception as e:
             return Response({"error": f"QR scan confirmation failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    @action(detail=False, methods=['post'], url_path='gateway-submit-payment', permission_classes=[permissions.AllowAny])
+    def gateway_submit_payment(self, request):
+        """
+        Records buyer's manual Send Money proof (sender number + MFS Transaction ID)
+        sent to 01305491964. Marks session as PENDING_VERIFICATION for Admin approval.
+        """
+        session_id = request.data.get('session_id')
+        sender_number = (request.data.get('sender_number') or request.data.get('phone') or '').strip()
+        transaction_id = (request.data.get('transaction_id') or '').strip()
+
+        if not session_id:
+            return Response({"error": "session_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not sender_number:
+            return Response({"error": "Your sender mobile number is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not transaction_id:
+            return Response({"error": "Transaction ID (TrxID) is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            result = gateway_provider.submit_manual_payment(
+                session_id=session_id,
+                sender_number=sender_number,
+                transaction_id=transaction_id,
+            )
+            return Response(result, status=status.HTTP_200_OK)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"error": f"Failed to submit payment proof: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     @action(detail=False, methods=['post'], url_path='gateway-cancel', permission_classes=[permissions.AllowAny])
     def gateway_cancel(self, request):
         """
-        Cancels active gateway session.
+        Cancels active gateway session and restores reserved inventory for unpaid orders.
         """
         session_id = request.data.get('session_id')
         if session_id:
             res = gateway_provider.cancel(session_id)
             return Response(res, status=status.HTTP_200_OK)
-        return Response({"status": "CANCELLED"}, status=status.HTTP_200_OK)
+        return Response({"status": "CANCELLED", "restored_stock": False}, status=status.HTTP_200_OK)
 
     def create(self, request, *args, **kwargs):
         data = request.data
@@ -861,13 +935,8 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Resolve initial payment status
-        initial_payment_status = (data.get('payment_status') or '').lower()
-        if not initial_payment_status:
-            if payment_method in ['bkash', 'nagad', 'rocket']:
-                initial_payment_status = 'paid' if transaction_id else 'pending'
-            else:
-                initial_payment_status = 'pending'
+        # Every order always begins in 'pending' payment_status (MFS awaits Admin approval; COD settles on delivery)
+        initial_payment_status = 'pending'
 
         # Resolve User association reliably
         resolved_user = request.user if (request.user and request.user.is_authenticated) else None

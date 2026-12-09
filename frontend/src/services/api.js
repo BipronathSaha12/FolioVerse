@@ -1,5 +1,5 @@
 import axios from 'axios';
- 
+
 let rawBase = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').trim();
 // Strip trailing slashes
 rawBase = rawBase.replace(/\/+$/, '');
@@ -79,8 +79,9 @@ export const orderService = {
   // Administrator Analytics & Governance
   getAdminSummary: (params = {}) => api.get('/orders/admin-summary/', { params }),
   updateOrderStatus: (id, data) => api.post(`/orders/${id}/update-status/`, data),
-  // MFS Interactive Gateway Suite
+  // MFS Manual Send Money Gateway Suite
   gatewayInitiate: (data) => api.post('/orders/gateway-initiate/', data),
+  gatewaySubmitPayment: (data) => api.post('/orders/gateway-submit-payment/', data),
   gatewaySendOtp: (data) => api.post('/orders/gateway-send-otp/', data),
   gatewayVerifyOtp: (data) => api.post('/orders/gateway-verify-otp/', data),
   gatewayConfirmPin: (data) => api.post('/orders/gateway-confirm-pin/', data),

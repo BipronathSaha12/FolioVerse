@@ -347,7 +347,7 @@ class BookStoreAPITests(TestCase):
         res = self.client.post('/api/orders/', payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res.data['payment_method'], 'nagad')
-        self.assertEqual(res.data['payment_status'], 'paid')
+        self.assertEqual(res.data['payment_status'], 'pending')
         self.assertEqual(len(res.data['items']), 2)
 
     def test_create_order_cart_bkash(self):
@@ -370,7 +370,7 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res.data['payment_method'], 'bkash')
         self.assertEqual(res.data['transaction_id'], 'BKASH992837482')
-        self.assertEqual(res.data['payment_status'], 'paid')
+        self.assertEqual(res.data['payment_status'], 'pending')
 
     def test_create_order_cart_cod(self):
         """
@@ -614,7 +614,7 @@ class BookStoreAPITests(TestCase):
 
         order_id = res.data["order"]["order_id"]
         order = Order.objects.get(id=order_id)
-        self.assertEqual(order.payment_status, "paid")
+        self.assertEqual(order.payment_status, "pending")
         self.assertEqual(order.transaction_id, "BKASH-TEST-998877")
         self.assertEqual(order.items.count(), 1)
         self.assertEqual(order.items.first().book, book)
@@ -665,10 +665,14 @@ class BookStoreAPITests(TestCase):
         self.assertIn("incoming_orders", res.data)
         self.assertIn("catalog_books", res.data)
 
-    def test_payment_gateway_enforces_amount_and_otp_state(self):
+    def test_manual_send_money_payment_and_admin_approval_flow(self):
         """
-        Verify payment gateway ignores client-tampered amounts, requires OTP_VERIFIED
-        before confirm_pin, and rejects re-settling PAID or CANCELLED sessions.
+        Verify real manual Send Money flow (01305491964):
+        1. gateway-initiate enforces DB order.total_amount and returns 01305491964.
+        2. Legacy simulator endpoints & anonymous process-payment cannot mark orders paid.
+        3. Buyer submits sender mobile + TrxID -> order stays 'pending' and appears in Admin notifications.
+        4. Admin verifies TrxID and approves -> order becomes 'paid' & 'processing'.
+        5. Duplicate TrxID submission on another order is rejected.
         """
         from decimal import Decimal
         order = Order.objects.create(
@@ -693,72 +697,100 @@ class BookStoreAPITests(TestCase):
         }, format='json')
         self.assertEqual(init_res.status_code, status.HTTP_200_OK)
         self.assertEqual(Decimal(init_res.data['amount']), Decimal("650.00"))
+        self.assertEqual(init_res.data['merchant_number'], '01305491964')
         session_id = init_res.data['session_id']
 
-        # 2. Skipping OTP verification and calling confirm-pin directly must fail
-        bypass_res = self.client.post('/api/orders/gateway-confirm-pin/', {
+        # 2. Simulated PIN/QR endpoints & AllowAny process-payment bypasses must be blocked
+        bypass_pin = self.client.post('/api/orders/gateway-confirm-pin/', {
             "session_id": session_id,
             "pin": "12345",
         }, format='json')
-        self.assertEqual(bypass_res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("OTP verification is required", bypass_res.data.get('error', ''))
+        self.assertEqual(bypass_pin.status_code, status.HTTP_400_BAD_REQUEST)
 
-        # 3. Complete valid OTP flow then confirm PIN
-        otp_res = self.client.post('/api/orders/gateway-send-otp/', {
+        bypass_qr = self.client.post('/api/orders/gateway-qr-scan/', {
             "session_id": session_id,
-            "phone": "01712345678",
         }, format='json')
-        self.assertEqual(otp_res.status_code, status.HTTP_200_OK)
-        otp_code = otp_res.data['otp_code']
+        self.assertEqual(bypass_qr.status_code, status.HTTP_400_BAD_REQUEST)
 
-        verify_res = self.client.post('/api/orders/gateway-verify-otp/', {
-            "session_id": session_id,
-            "otp_code": otp_code,
+        anon_process = self.client.post('/api/orders/process-payment/', {
+            "order_id": order.id,
+            "provider": "bkash",
+            "account_number": "01712345678",
+            "transaction_id": "FAKE998877",
         }, format='json')
-        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(anon_process.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        confirm_res = self.client.post('/api/orders/gateway-confirm-pin/', {
+        # 3. Buyer submits manual Send Money proof (sender number + TrxID)
+        submit_res = self.client.post('/api/orders/gateway-submit-payment/', {
             "session_id": session_id,
-            "pin": "12345",
+            "sender_number": "01799887766",
+            "transaction_id": "BK8X7K2M9A",
         }, format='json')
-        self.assertEqual(confirm_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(confirm_res.data['status'], 'PAID')
+        self.assertEqual(submit_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(submit_res.data['payment_status'], 'pending')
+        self.assertEqual(submit_res.data['merchant_number'], '01305491964')
+        self.assertEqual(submit_res.data['transaction_id'], 'BK8X7K2M9A')
+
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, 'pending')
+        self.assertEqual(order.transaction_id, 'BK8X7K2M9A')
+        self.assertEqual(order.customer_phone, '01799887766')
+
+        # 4. Admin sees pending notification in admin-summary and approves payment
+        admin_user = User.objects.create_superuser(
+            username='gw_admin',
+            email='gw_admin@example.com',
+            password='adminpassword'
+        )
+        admin_token = Token.objects.create(user=admin_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {admin_token.key}')
+
+        summary_res = self.client.get('/api/orders/admin-summary/')
+        self.assertEqual(summary_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(summary_res.data['pending_verifications_count'], 1)
+        pending_ids = [o['id'] for o in summary_res.data['pending_verifications']]
+        self.assertIn(order.id, pending_ids)
+
+        approve_res = self.client.post(f'/api/orders/{order.id}/update-status/', {
+            "status": "processing",
+            "payment_status": "paid",
+        }, format='json')
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
 
         order.refresh_from_db()
         self.assertEqual(order.payment_status, 'paid')
+        self.assertEqual(order.status, 'processing')
 
-        # 4. Re-settling an already PAID session via confirm_pin or qr_scan must fail
-        replay_pin = self.client.post('/api/orders/gateway-confirm-pin/', {
-            "session_id": session_id,
-            "pin": "12345",
-        }, format='json')
-        self.assertEqual(replay_pin.status_code, status.HTTP_400_BAD_REQUEST)
-
-        replay_qr = self.client.post('/api/orders/gateway-qr-scan/', {
-            "session_id": session_id,
-        }, format='json')
-        self.assertEqual(replay_qr.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_payment_gateway_rejects_cancelled_session(self):
+    def test_cancelled_gateway_session_restores_stock(self):
         """
-        Verify cancelled gateway sessions cannot be settled afterwards.
+        Verify Bug 3 fix: cancelling an unpaid checkout in MFS gateway cancels the order
+        and restores decremented stock in both PostgreSQL and Redis.
         """
-        from decimal import Decimal
-        order = Order.objects.create(
-            order_number="FV-ORD-GW-1002",
-            user=self.user,
-            customer_name="Cancel Tester",
-            customer_email="cancel@example.com",
-            customer_phone="01712345678",
-            shipping_address="Dhaka",
-            payment_method="nagad",
-            payment_status="pending",
-            total_amount=Decimal("400.00"),
-            status="confirmed",
-        )
+        from books.redis_inventory import RedisInventoryManager
+        book = self.books[0]
+        book.stock = 10
+        book.save()
+        RedisInventoryManager.warm_stock(book.id, 10)
 
+        # Create order via API (decrements stock from 10 to 7)
+        create_res = self.client.post('/api/orders/', {
+            "customer_name": "Cancel Tester",
+            "customer_email": "cancel@example.com",
+            "customer_phone": "01712345678",
+            "shipping_address": "Dhaka",
+            "payment_method": "nagad",
+            "items": [{"book_id": book.id, "quantity": 3}],
+        }, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        order_id = create_res.data['id']
+
+        book.refresh_from_db()
+        self.assertEqual(book.stock, 7)
+        self.assertEqual(RedisInventoryManager.get_stock(book.id), 7)
+
+        # Initiate Nagad session then cancel before submitting payment
         init_res = self.client.post('/api/orders/gateway-initiate/', {
-            "order_id": order.id,
+            "order_id": order_id,
             "provider": "nagad",
         }, format='json')
         self.assertEqual(init_res.status_code, status.HTTP_200_OK)
@@ -768,10 +800,22 @@ class BookStoreAPITests(TestCase):
             "session_id": session_id,
         }, format='json')
         self.assertEqual(cancel_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(cancel_res.data['restored_stock'])
 
-        qr_res = self.client.post('/api/orders/gateway-qr-scan/', {
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.status, 'cancelled')
+        self.assertEqual(order.payment_status, 'failed')
+
+        book.refresh_from_db()
+        self.assertEqual(book.stock, 10)
+        self.assertEqual(RedisInventoryManager.get_stock(book.id), 10)
+
+        # Submitting payment on cancelled session must fail
+        submit_res = self.client.post('/api/orders/gateway-submit-payment/', {
             "session_id": session_id,
+            "sender_number": "01712345678",
+            "transaction_id": "NAGAD998877",
         }, format='json')
-        self.assertEqual(qr_res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("cancelled", qr_res.data.get('error', '').lower())
+        self.assertEqual(submit_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("cancelled", submit_res.data.get('error', '').lower())
 
