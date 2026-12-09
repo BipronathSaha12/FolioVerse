@@ -90,7 +90,6 @@ export const HeroSection = ({
               <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400" />
             </div>
             <div className="text-lg sm:text-2xl font-black text-white">{totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">PostgreSQL Engine</div>
           </div>
 
           {/* Metric 2 */}
@@ -120,7 +119,6 @@ export const HeroSection = ({
               <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
             </div>
             <div className="text-lg sm:text-2xl font-black text-white">Live Stock Check</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Atomic ACID Checkout</div>
           </div>
         </div>
 
