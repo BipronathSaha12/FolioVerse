@@ -14,7 +14,14 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
     def has_permission(self, request, view):
         if request.method in permissions.SAFE_METHODS:
             return True
-        return bool(request.user and request.user.is_authenticated)
+        if getattr(view, 'action', None) == 'buy':
+            return True
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if request.user.is_staff or request.user.is_superuser:
+            return True
+        user_role = getattr(getattr(request.user, 'profile', None), 'role', '')
+        return user_role in ('seller', 'admin')
 
     def has_object_permission(self, request, view, obj):
         # Read-only permissions are allowed for any request
@@ -73,10 +80,8 @@ class IsOrderParticipantOrAdmin(permissions.BasePermission):
             is_order_seller = obj.items.filter(book__seller=request.user).exists()
             return is_order_seller
 
-        # Buyer ownership check
-        is_buyer = (obj.user == request.user) or (
-            request.user.email and obj.customer_email.lower() == request.user.email.lower()
-        )
+        # Buyer ownership check (strictly tied to authenticated User relation)
+        is_buyer = bool(obj.user_id and obj.user_id == request.user.id)
         is_seller = obj.items.filter(book__seller=request.user).exists()
         return is_buyer or is_seller
 

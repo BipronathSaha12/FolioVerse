@@ -1,6 +1,7 @@
 import time
 import random
 from decimal import Decimal
+from django.core import signing
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.contrib.auth.models import User
@@ -17,6 +18,28 @@ from .filters import BookFilter
 from .payment_gateway import gateway_provider
 from .permissions import IsOwnerOrReadOnly, IsOrderParticipantOrAdmin, IsContactManagerOrSubmitOnly
 from .redis_inventory import RedisInventoryManager
+
+PAYMENT_TOKEN_SALT = 'folioverse.payment.initiate'
+PAYMENT_TOKEN_MAX_AGE = 1800  # 30 minutes
+
+
+def _generate_payment_token(order):
+    """Issues an HMAC-signed short-lived token authorizing gateway initiation for this order."""
+    return signing.dumps(
+        {'order_id': order.id, 'order_number': order.order_number},
+        salt=PAYMENT_TOKEN_SALT,
+    )
+
+
+def _verify_payment_token(token, order_id):
+    """Validates that signed payment_token matches the requested order_id and has not expired."""
+    if not token:
+        return False
+    try:
+        payload = signing.loads(token, salt=PAYMENT_TOKEN_SALT, max_age=PAYMENT_TOKEN_MAX_AGE)
+        return str(payload.get('order_id')) == str(order_id)
+    except signing.BadSignature:
+        return False
 
 
 class BookViewSet(viewsets.ModelViewSet):
@@ -96,7 +119,7 @@ class BookViewSet(viewsets.ModelViewSet):
                 book.stock = remaining_stock
                 # Ensure book has a seller associated for seller dashboard attribution
                 if not book.seller:
-                    default_seller = User.objects.filter(username='seller_demo').first() or User.objects.filter(is_staff=True).first()
+                    default_seller = User.objects.filter(profile__role='seller').first() or User.objects.filter(is_staff=True).first()
                     if default_seller:
                         book.seller = default_seller
                 book.save()
@@ -173,6 +196,7 @@ class BookViewSet(viewsets.ModelViewSet):
                 "payment_method": order.payment_method,
                 "payment_status": order.payment_status,
                 "transaction_id": order.transaction_id,
+                "payment_token": _generate_payment_token(order),
             }
         }, status=status.HTTP_200_OK)
 
@@ -278,7 +302,6 @@ class OrderViewSet(viewsets.ModelViewSet):
         # Regular authenticated users: strictly scope to orders they purchased or items they sell
         return qs.filter(
             Q(user=user) |
-            Q(customer_email__iexact=user.email) |
             Q(items__book__seller=user)
         ).distinct().order_by('-id')
 
@@ -302,9 +325,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             username_param = None
             email_param = None
 
-        orders_qs = Order.objects.filter(
-            Q(user=target_user) | Q(customer_email__iexact=target_user.email)
-        ) if target_user else Order.objects.none()
+        orders_qs = Order.objects.filter(user=target_user) if target_user else Order.objects.none()
 
         cleared_order_filter = Q(payment_status='paid') | Q(status='delivered')
 
@@ -430,15 +451,14 @@ class OrderViewSet(viewsets.ModelViewSet):
         else:
             target_user = request.user
 
-        is_seller_demo_or_staff = bool(
+        is_privileged_admin = bool(
             target_user and (
-                target_user.username == 'seller_demo' or
                 target_user.is_staff or
                 target_user.is_superuser
             )
         )
 
-        if is_seller_demo_or_staff:
+        if is_privileged_admin:
             seller_books = Book.objects.filter(Q(seller=target_user) | Q(seller__isnull=True))
             seller_items_qs = OrderItem.objects.filter(Q(book__seller=target_user) | Q(book__seller__isnull=True))
             pending_fulfillments = Order.objects.filter(
@@ -622,10 +642,7 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         # Authorization: caller must be administrator or seller of at least one book in this order
         is_admin = bool(request.user.is_staff or request.user.is_superuser)
-        is_order_seller = (
-            order.items.filter(book__seller=request.user).exists() or
-            (request.user.username == 'seller_demo' and order.items.filter(Q(book__seller=request.user) | Q(book__seller__isnull=True)).exists())
-        )
+        is_order_seller = order.items.filter(book__seller=request.user).exists()
         if not (is_admin or is_order_seller):
             return Response(
                 {"error": "You do not have permission to update the status of this order."},
@@ -766,15 +783,33 @@ class OrderViewSet(viewsets.ModelViewSet):
     def gateway_initiate(self, request):
         """
         Initiates a high-fidelity MFS Payment Gateway session for bKash, Nagad, or Rocket.
-        Returns session_id, dynamic QR payload, expiration time, and provider metadata.
+        Requires either a valid signed payment_token issued at checkout or authenticated order ownership.
         """
         order_id = request.data.get('order_id')
+        payment_token = (request.data.get('payment_token') or '').strip()
         provider = (request.data.get('provider') or 'bkash').lower()
         amount = request.data.get('amount')
         phone = (request.data.get('phone') or '').strip()
 
         if not order_id:
             return Response({"error": "order_id is required to initiate gateway session."}, status=status.HTTP_400_BAD_REQUEST)
+
+        has_valid_token = _verify_payment_token(payment_token, order_id)
+        is_authenticated = bool(request.user and request.user.is_authenticated)
+
+        if not has_valid_token and not is_authenticated:
+            return Response(
+                {"error": "A valid signed payment_token or authenticated order ownership is required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not has_valid_token and is_authenticated and not (request.user.is_staff or request.user.is_superuser):
+            order_obj = Order.objects.filter(pk=order_id).only('id', 'user_id').first()
+            if not order_obj or order_obj.user_id != request.user.id:
+                return Response(
+                    {"error": "You are not authorized to initiate payment for this order."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         try:
             session_data = gateway_provider.initiate(
@@ -938,14 +973,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         # Every order always begins in 'pending' payment_status (MFS awaits Admin approval; COD settles on delivery)
         initial_payment_status = 'pending'
 
-        # Resolve User association reliably
+        # Resolve User association strictly from verified authentication state
         resolved_user = request.user if (request.user and request.user.is_authenticated) else None
-        if not resolved_user:
-            username_field = (data.get('username') or '').strip()
-            if username_field:
-                resolved_user = User.objects.filter(username__iexact=username_field).first()
-            if not resolved_user and customer_email:
-                resolved_user = User.objects.filter(email__iexact=customer_email).first()
 
         # Atomic Redis inventory reservation for all cart items (Flash-Sale Safe)
         decremented_items = []
@@ -1015,7 +1044,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                     # Update stock in PostgreSQL
                     book.stock = remaining_stock
                     if not book.seller:
-                        default_seller = User.objects.filter(username='seller_demo').first() or User.objects.filter(is_staff=True).first()
+                        default_seller = User.objects.filter(profile__role='seller').first() or User.objects.filter(is_staff=True).first()
                         if default_seller:
                             book.seller = default_seller
                     book.save()
@@ -1040,7 +1069,9 @@ class OrderViewSet(viewsets.ModelViewSet):
                 order.save()
 
                 serializer = OrderSerializer(order)
-                return Response(serializer.data, status=status.HTTP_201_CREATED)
+                response_data = dict(serializer.data)
+                response_data['payment_token'] = _generate_payment_token(order)
+                return Response(response_data, status=status.HTTP_201_CREATED)
         except Exception as e:
             # If database persistence fails, roll back all reserved inventory in Redis
             for b_id, q, _, _ in decremented_items:

@@ -106,6 +106,7 @@ export function MfsGatewayModal({
       try {
         const res = await orderService.gatewayInitiate({
           order_id: order.id,
+          payment_token: order.payment_token || '',
           provider: provider.toLowerCase(),
           phone: order.customer_phone || '',
         });

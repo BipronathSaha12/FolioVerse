@@ -13,9 +13,11 @@ class BookStoreAPITests(TestCase):
         cache.clear()
         self.client = APIClient()
 
-        # Create user and auth token
+        # Create buyer user and seller user with auth tokens
         self.user = User.objects.create_user(username='tester', email='tester@example.com', password='password123')
         self.token = Token.objects.create(user=self.user)
+        self.seller_user = User.objects.create_user(username='seller_owner', email='seller_owner@example.com', password='password123')
+        self.seller_token = Token.objects.create(user=self.seller_user)
 
         # Create sample books across categories and subcategories
         self.books = [
@@ -31,7 +33,7 @@ class BookStoreAPITests(TestCase):
                 stock=15,
                 condition="New",
                 description=f"Bengali literature description {i}",
-                seller=self.user
+                seller=self.seller_user
             )
             for i in range(1, 5)
         ] + [
@@ -105,7 +107,7 @@ class BookStoreAPITests(TestCase):
                 stock=10,
                 condition="New",
                 description="Software architecture",
-                seller=self.user
+                seller=self.seller_user
             )
         ]
 
@@ -207,9 +209,8 @@ class BookStoreAPITests(TestCase):
 
     def test_authenticated_can_create_book(self):
         """
-        Requirement: Authenticated user creates book with Token Authentication.
+        Requirement: Only authenticated Seller/Admin users can create books; Buyers get 403 Forbidden.
         """
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
         payload = {
             "title": "Gitanjali Special Edition",
             "author": "Rabindranath Tagore",
@@ -222,6 +223,13 @@ class BookStoreAPITests(TestCase):
             "condition": "New",
             "description": "Nobel winning poetry collection."
         }
+        # Buyer role cannot create book listings
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+        buyer_res = self.client.post('/api/books/', payload, format='json')
+        self.assertEqual(buyer_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Seller role can create book listings
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.seller_token.key)
         response = self.client.post('/api/books/', payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['title'], "Gitanjali Special Edition")
@@ -232,7 +240,7 @@ class BookStoreAPITests(TestCase):
         """
         Requirement: Price must be at least 180 BDT. Lower prices should be rejected.
         """
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.seller_token.key)
         payload = {
             "title": "Cheap Book Below Minimum",
             "author": "Test Author",
@@ -263,8 +271,8 @@ class BookStoreAPITests(TestCase):
         response = self.client.patch(f'/api/books/{book.id}/', {"price": "399.99"}, format='json')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        # Authenticated PATCH
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+        # Authenticated PATCH by owner seller
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.seller_token.key)
         patch_res = self.client.patch(f'/api/books/{book.id}/', {"price": "399.99"}, format='json')
         self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
         book.refresh_from_db()
@@ -296,8 +304,8 @@ class BookStoreAPITests(TestCase):
         response = self.client.delete(f'/api/books/{book.id}/')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        # Authenticated delete succeeds
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
+        # Authenticated delete succeeds by owner seller
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.seller_token.key)
         del_res = self.client.delete(f'/api/books/{book.id}/')
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Book.objects.filter(id=book.id).exists())
@@ -430,10 +438,10 @@ class BookStoreAPITests(TestCase):
         """
         Verify database-aggregated seller summary analytics endpoint.
         """
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.seller_token.key}")
         res = self.client.get('/api/orders/seller-summary/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data.get('seller_username'), self.user.username)
+        self.assertEqual(res.data.get('seller_username'), self.seller_user.username)
         self.assertIn('total_listed_books', res.data)
         self.assertIn('active_stock', res.data)
         self.assertIn('total_revenue', res.data)
@@ -688,7 +696,15 @@ class BookStoreAPITests(TestCase):
             status="confirmed",
         )
 
-        # 1. Tampered amount ('1.00') must be ignored in favor of order.total_amount ('650.00')
+        # 0. Anonymous gateway-initiate without payment_token must be blocked (prevents order enumeration & PII leak)
+        anon_init = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": order.id,
+            "provider": "bkash",
+        }, format='json')
+        self.assertEqual(anon_init.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 1. Authenticated order owner: tampered amount ('1.00') must be ignored in favor of order.total_amount ('650.00')
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
         init_res = self.client.post('/api/orders/gateway-initiate/', {
             "order_id": order.id,
             "provider": "bkash",
@@ -699,6 +715,7 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(Decimal(init_res.data['amount']), Decimal("650.00"))
         self.assertEqual(init_res.data['merchant_number'], '01305491964')
         session_id = init_res.data['session_id']
+        self.client.credentials()
 
         # 2. Simulated PIN/QR endpoints & AllowAny process-payment bypasses must be blocked
         bypass_pin = self.client.post('/api/orders/gateway-confirm-pin/', {
@@ -735,6 +752,15 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(order.payment_status, 'pending')
         self.assertEqual(order.transaction_id, 'BK8X7K2M9A')
         self.assertEqual(order.customer_phone, '01799887766')
+
+        # 3b. Re-initiating gateway while PENDING_VERIFICATION must be rejected (prevents session hijack/deletion)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        reinit_res = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": order.id,
+            "provider": "bkash",
+        }, format='json')
+        self.assertEqual(reinit_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.client.credentials()
 
         # 4. Admin sees pending notification in admin-summary and approves payment
         admin_user = User.objects.create_superuser(
@@ -788,9 +814,10 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(book.stock, 7)
         self.assertEqual(RedisInventoryManager.get_stock(book.id), 7)
 
-        # Initiate Nagad session then cancel before submitting payment
+        # Initiate Nagad session using signed payment_token then cancel before submitting payment
         init_res = self.client.post('/api/orders/gateway-initiate/', {
             "order_id": order_id,
+            "payment_token": create_res.data['payment_token'],
             "provider": "nagad",
         }, format='json')
         self.assertEqual(init_res.status_code, status.HTTP_200_OK)
@@ -818,4 +845,53 @@ class BookStoreAPITests(TestCase):
         }, format='json')
         self.assertEqual(submit_res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("cancelled", submit_res.data.get('error', '').lower())
+
+    def test_anonymous_order_cannot_spoof_user_linking_and_gateway_requires_token(self):
+        """
+        Verify anonymous checkout cannot bind Order.user via spoofed username/customer_email,
+        cannot leak orders into victim account, and gateway-initiate rejects wrong user / missing token.
+        """
+        from books.redis_inventory import RedisInventoryManager
+        book = self.books[0]
+        book.stock = 5
+        book.save()
+        RedisInventoryManager.warm_stock(book.id, 5)
+
+        create_res = self.client.post('/api/orders/', {
+            "username": self.user.username,
+            "customer_name": "Spoofer",
+            "customer_email": self.user.email,
+            "customer_phone": "01712345678",
+            "shipping_address": "Dhaka",
+            "payment_method": "bkash",
+            "items": [{"book_id": book.id, "quantity": 1}],
+        }, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertIn('payment_token', create_res.data)
+
+        created_order = Order.objects.get(pk=create_res.data['id'])
+        self.assertIsNone(created_order.user)
+
+        # Victim account cannot see the unverified spoofed order via email matching
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        list_res = self.client.get('/api/orders/')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        visible_ids = [o['id'] for o in list_res.data.get('results', list_res.data)]
+        self.assertNotIn(created_order.id, visible_ids)
+
+        # Wrong authenticated user cannot hijack gateway initiation
+        wrong_init = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": created_order.id,
+            "provider": "bkash",
+        }, format='json')
+        self.assertEqual(wrong_init.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Guest with valid signed payment_token succeeds
+        self.client.credentials()
+        valid_init = self.client.post('/api/orders/gateway-initiate/', {
+            "order_id": created_order.id,
+            "payment_token": create_res.data['payment_token'],
+            "provider": "bkash",
+        }, format='json')
+        self.assertEqual(valid_init.status_code, status.HTTP_200_OK)
 

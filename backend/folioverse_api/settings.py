@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -228,6 +229,11 @@ else:
             'LOCATION': 'folioverse-locmem-cache',
         }
     }
+    if not DEBUG and not is_test_run:
+        logging.getLogger('folioverse.security').warning(
+            "REDIS_URL is not configured in production (DEBUG=False). "
+            "Falling back to per-process LocMemCache: multi-worker rate limiting and distributed Redis inventory locks are disabled."
+        )
 
 # -----------------------------------------------------------------------------
 # Celery Asynchronous Task Configuration
@@ -249,28 +255,36 @@ CORS_ALLOW_CREDENTIALS = True
 cors_allowed_env = os.getenv('CORS_ALLOWED_ORIGINS', '').strip()
 if cors_allowed_env:
     CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_allowed_env.split(',') if origin.strip()]
-else:
+elif DEBUG:
     CORS_ALLOWED_ORIGINS = [
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:3000',
         'http://127.0.0.1:3000',
     ]
+else:
+    CORS_ALLOWED_ORIGINS = []
 
-# Support trusted preview deployment regexes for Vercel and Render
+# Explicit opt-in regex origins only via environment variable (no broad *.vercel.app / *.onrender.com wildcards)
+cors_regex_env = os.getenv('CORS_ALLOWED_ORIGIN_REGEXES', '').strip()
 CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https:\/\/.*\.vercel\.app$",
-    r"^https:\/\/.*\.onrender\.com$",
-]
+    r.strip() for r in cors_regex_env.split(',') if r.strip()
+] if cors_regex_env else []
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://*.vercel.app',
-    'https://*.onrender.com',
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-]
+csrf_trusted_env = os.getenv('CSRF_TRUSTED_ORIGINS', '').strip()
+if csrf_trusted_env:
+    CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted_env.split(',') if origin.strip()]
+elif CORS_ALLOWED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
+elif DEBUG:
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+    ]
+else:
+    CSRF_TRUSTED_ORIGINS = []
 
 # Transport, Session, and Cookie Hardening
 if not DEBUG:

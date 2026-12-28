@@ -134,10 +134,16 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         if order.total_amount <= 0:
             raise ValueError("Order total amount must be greater than zero.")
 
-        # Clean existing non-settled sessions for this order before issuing a new session
+        # Reject re-initiation if payment proof is already pending admin verification
+        if PaymentTransaction.objects.filter(order=order, status='PENDING_VERIFICATION').exists():
+            raise ValueError(
+                f"Payment proof for Order #{order.order_number} has already been submitted and is awaiting verification."
+            )
+
+        # Clean existing unsubmitted sessions for this order before issuing a new session
         PaymentTransaction.objects.filter(
             order=order,
-            status__in=['INITIATED', 'OTP_SENT', 'OTP_VERIFIED', 'PENDING_VERIFICATION'],
+            status__in=['INITIATED', 'OTP_SENT', 'OTP_VERIFIED'],
         ).delete()
 
         # Always enforce authoritative database order.total_amount (never trust client-supplied amount)
