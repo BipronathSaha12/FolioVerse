@@ -1120,3 +1120,80 @@ class BookStoreAPITests(TestCase):
         }, format='json')
         self.assertEqual(paid_res.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_pending_count_endpoint_and_taxonomy_cache_invalidation(self):
+        """
+        Verify Part 2 performance endpoints:
+        - /api/orders/pending-count/ restricts access to admins and counts pending MFS proofs.
+        - /api/books/taxonomy/ caches responses and invalidates on Book writes.
+        - /api/orders/ lists buyer and seller orders cleanly via indexed subqueries.
+        """
+        from django.core.cache import cache
+        from books.models import OrderItem, TAXONOMY_CACHE_KEY
+
+        # Buyer cannot call pending-count
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        non_admin_res = self.client.get('/api/orders/pending-count/')
+        self.assertEqual(non_admin_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin gets accurate pending verification count
+        admin_user = User.objects.create_superuser(username='perf_admin', email='pa@example.com', password='adminpassword')
+        admin_token = Token.objects.create(user=admin_user)
+        Order.objects.create(
+            order_number="FV-ORD-PEND-CNT",
+            user=self.user,
+            customer_name="Buyer",
+            customer_email="buyer@example.com",
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            payment_status="pending",
+            transaction_id="TRXCOUNT1",
+            total_amount=300.00,
+            status="confirmed",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {admin_token.key}')
+        cnt_res = self.client.get('/api/orders/pending-count/')
+        self.assertEqual(cnt_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(cnt_res.data['count'], 1)
+
+        # Taxonomy caching & signal invalidation
+        self.client.credentials()
+        cache.delete(TAXONOMY_CACHE_KEY)
+        tax1 = self.client.get('/api/books/taxonomy/')
+        self.assertEqual(tax1.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(cache.get(TAXONOMY_CACHE_KEY))
+
+        new_book = Book.objects.create(
+            title="Cache Invalidation Book",
+            author="Author X",
+            price=250.00,
+            published_date=date(2025, 1, 1),
+            category="Science",
+            subcategory="Physics",
+            stock=5,
+            seller=self.seller_user,
+        )
+        self.assertIsNone(cache.get(TAXONOMY_CACHE_KEY))
+        tax2 = self.client.get('/api/books/taxonomy/')
+        self.assertEqual(tax2.data['total_catalog_size'], tax1.data['total_catalog_size'] + 1)
+
+        # Indexed buyer + seller order list scoping
+        ord_both = Order.objects.create(
+            order_number="FV-ORD-SCOPED-SUBQ",
+            user=self.user,
+            customer_name="Buyer",
+            customer_email="buyer@example.com",
+            shipping_address="Dhaka",
+            payment_method="cod",
+            total_amount=250.00,
+            status="confirmed",
+        )
+        OrderItem.objects.create(
+            order=ord_both, book=new_book, title=new_book.title, author=new_book.author,
+            unit_price=new_book.price, quantity=1, subtotal=new_book.price,
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.seller_token.key}')
+        seller_orders = self.client.get('/api/orders/')
+        self.assertEqual(seller_orders.status_code, status.HTTP_200_OK)
+        seller_ids = [o['id'] for o in seller_orders.data.get('results', seller_orders.data)]
+        self.assertIn(ord_both.id, seller_ids)
+

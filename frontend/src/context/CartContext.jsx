@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 
 const CartContext = createContext(null);
 
@@ -90,11 +90,11 @@ export const CartProvider = ({ children }) => {
     }
   }, [toastMessage]);
 
-  const showToast = (message) => {
+  const showToast = useCallback((message) => {
     setToastMessage(message);
-  };
+  }, []);
 
-  const addToCart = (book, qty = 1) => {
+  const addToCart = useCallback((book, qty = 1) => {
     if (!book || book.stock <= 0) {
       showToast({ type: 'error', text: `Sorry, "${book?.title || 'Book'}" is sold out.` });
       return false;
@@ -151,9 +151,19 @@ export const CartProvider = ({ children }) => {
     });
 
     return true;
-  };
+  }, [showToast]);
 
-  const updateQuantity = (bookId, newQty) => {
+  const removeFromCart = useCallback((bookId) => {
+    setCartItems((prevItems) => {
+      const item = prevItems.find((i) => i.bookId === bookId);
+      if (item) {
+        showToast({ type: 'info', text: `Removed "${item.title}" from cart.` });
+      }
+      return prevItems.filter((i) => i.bookId !== bookId);
+    });
+  }, [showToast]);
+
+  const updateQuantity = useCallback((bookId, newQty) => {
     if (newQty <= 0) {
       removeFromCart(bookId);
       return;
@@ -167,102 +177,126 @@ export const CartProvider = ({ children }) => {
         return item;
       })
     );
-  };
+  }, [removeFromCart]);
 
-  const removeFromCart = (bookId) => {
-    setCartItems((prevItems) => {
-      const item = prevItems.find((i) => i.bookId === bookId);
-      if (item) {
-        showToast({ type: 'info', text: `Removed "${item.title}" from cart.` });
-      }
-      return prevItems.filter((i) => i.bookId !== bookId);
+  const saveForLater = useCallback((bookId) => {
+    setCartItems((prev) => {
+      const itemToSave = prev.find((i) => i.bookId === bookId);
+      if (!itemToSave) return prev;
+      setSavedItems((savedPrev) => {
+        if (savedPrev.some((i) => i.bookId === bookId)) return savedPrev;
+        return [...savedPrev, itemToSave];
+      });
+      showToast({ type: 'info', text: `Saved "${itemToSave.title}" for later.` });
+      return prev.filter((i) => i.bookId !== bookId);
     });
-  };
+  }, [showToast]);
 
-  const saveForLater = (bookId) => {
-    const itemToSave = cartItems.find((i) => i.bookId === bookId);
-    if (!itemToSave) return;
-
-    setCartItems((prev) => prev.filter((i) => i.bookId !== bookId));
+  const moveToCartFromSaved = useCallback((bookId) => {
     setSavedItems((prev) => {
-      if (prev.some((i) => i.bookId === bookId)) return prev;
-      return [...prev, itemToSave];
+      const itemToMove = prev.find((i) => i.bookId === bookId);
+      if (!itemToMove) return prev;
+      setCartItems((cartPrev) => [...cartPrev, itemToMove]);
+      showToast({ type: 'success', text: `Moved "${itemToMove.title}" back to active cart.` });
+      return prev.filter((i) => i.bookId !== bookId);
     });
-    showToast({ type: 'info', text: `Saved "${itemToSave.title}" for later.` });
-  };
+  }, [showToast]);
 
-  const moveToCartFromSaved = (bookId) => {
-    const itemToMove = savedItems.find((i) => i.bookId === bookId);
-    if (!itemToMove) return;
-
+  const removeSavedItem = useCallback((bookId) => {
     setSavedItems((prev) => prev.filter((i) => i.bookId !== bookId));
-    setCartItems((prev) => [...prev, itemToMove]);
-    showToast({ type: 'success', text: `Moved "${itemToMove.title}" back to active cart.` });
-  };
+  }, []);
 
-  const removeSavedItem = (bookId) => {
-    setSavedItems((prev) => prev.filter((i) => i.bookId !== bookId));
-  };
-
-  const recordOrder = (orderData) => {
+  const recordOrder = useCallback((orderData) => {
     setOrderHistory((prev) => [orderData, ...prev]);
-  };
+  }, []);
 
-  const clearCart = () => {
+  const clearCart = useCallback(() => {
     setCartItems([]);
-  };
+  }, []);
 
-  const openCart = () => setIsCartOpen(true);
-  const closeCart = () => setIsCartOpen(false);
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
   const [simulatedSms, setSimulatedSms] = useState(null);
 
-  const showSimulatedSms = (data) => {
+  const showSimulatedSms = useCallback((data) => {
     setSimulatedSms({
       ...data,
       timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
     });
-  };
+  }, []);
 
-  const dismissSimulatedSms = () => setSimulatedSms(null);
+  const dismissSimulatedSms = useCallback(() => setSimulatedSms(null), []);
 
-  const clearCartHistory = () => {
+  const clearCartHistory = useCallback(() => {
     setCartHistory([]);
     try {
       localStorage.removeItem('folioverse_cart_history');
     } catch {}
-  };
+  }, []);
 
-  const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const totalItems = useMemo(
+    () => cartItems.reduce((acc, item) => acc + item.quantity, 0),
+    [cartItems]
+  );
+  const subtotal = useMemo(
+    () => cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0),
+    [cartItems]
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      cartItems,
+      savedItems,
+      cartHistory,
+      orderHistory,
+      totalItems,
+      subtotal,
+      isCartOpen,
+      setIsCartOpen,
+      openCart,
+      closeCart,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      saveForLater,
+      moveToCartFromSaved,
+      removeSavedItem,
+      recordOrder,
+      clearCart,
+      clearCartHistory,
+      simulatedSms,
+      showSimulatedSms,
+      dismissSimulatedSms,
+      toastMessage,
+    }),
+    [
+      cartItems,
+      savedItems,
+      cartHistory,
+      orderHistory,
+      totalItems,
+      subtotal,
+      isCartOpen,
+      openCart,
+      closeCart,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      saveForLater,
+      moveToCartFromSaved,
+      removeSavedItem,
+      recordOrder,
+      clearCart,
+      clearCartHistory,
+      simulatedSms,
+      showSimulatedSms,
+      dismissSimulatedSms,
+      toastMessage,
+    ]
+  );
 
   return (
-    <CartContext.Provider
-      value={{
-        cartItems,
-        savedItems,
-        cartHistory,
-        orderHistory,
-        totalItems,
-        subtotal,
-        isCartOpen,
-        setIsCartOpen,
-        openCart,
-        closeCart,
-        addToCart,
-        updateQuantity,
-        removeFromCart,
-        saveForLater,
-        moveToCartFromSaved,
-        removeSavedItem,
-        recordOrder,
-        clearCart,
-        clearCartHistory,
-        simulatedSms,
-        showSimulatedSms,
-        dismissSimulatedSms,
-        toastMessage,
-      }}
-    >
+    <CartContext.Provider value={contextValue}>
       {children}
     </CartContext.Provider>
   );

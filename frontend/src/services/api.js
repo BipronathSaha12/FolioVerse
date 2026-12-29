@@ -8,6 +8,7 @@ const API_BASE_URL = rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -78,6 +79,7 @@ export const orderService = {
   getSellerSummary: (params = {}) => api.get('/orders/seller-summary/', { params }),
   // Administrator Analytics & Governance
   getAdminSummary: (params = {}) => api.get('/orders/admin-summary/', { params }),
+  getPendingCount: () => api.get('/orders/pending-count/'),
   updateOrderStatus: (id, data) => api.post(`/orders/${id}/update-status/`, data),
   // MFS Manual Send Money Gateway Suite
   gatewayInitiate: (data) => api.post('/orders/gateway-initiate/', data),

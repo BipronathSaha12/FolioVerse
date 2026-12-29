@@ -1,7 +1,12 @@
 import uuid
+from django.core.cache import cache
 from django.db import models
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
 from django.contrib.auth.models import User
 from django.utils import timezone
+
+TAXONOMY_CACHE_KEY = 'folioverse:catalog:taxonomy'
 
 
 class Book(models.Model):
@@ -158,6 +163,13 @@ class Order(models.Model):
         ordering = ['-id']
         verbose_name = 'Order'
         verbose_name_plural = 'Orders'
+        indexes = [
+            models.Index(fields=['status', 'payment_status']),
+            models.Index(fields=['payment_method', 'payment_status']),
+            models.Index(fields=['user', '-id']),
+            models.Index(fields=['transaction_id']),
+            models.Index(fields=['customer_email']),
+        ]
 
     def __str__(self):
         return f"Order {self.order_number} - {self.customer_name} ({self.payment_method}) - ৳{self.total_amount}"
@@ -176,6 +188,12 @@ class OrderItem(models.Model):
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField(default=1)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['book', 'order']),
+            models.Index(fields=['category']),
+        ]
 
     def __str__(self):
         return f"{self.quantity}x {self.title} [{self.category}] (৳{self.subtotal})"
@@ -257,4 +275,14 @@ class PaymentTransaction(models.Model):
 
     def __str__(self):
         return f"MFS [{self.provider.upper()}] - Order {self.order.order_number} (৳{self.amount}) - Status: {self.status}"
+
+
+@receiver(post_save, sender=Book)
+@receiver(post_delete, sender=Book)
+def invalidate_taxonomy_cache(sender, **kwargs):
+    """Clears cached category/inventory aggregates whenever catalog rows change."""
+    try:
+        cache.delete(TAXONOMY_CACHE_KEY)
+    except Exception:
+        pass
 

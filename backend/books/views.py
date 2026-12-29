@@ -4,6 +4,7 @@ import uuid
 import random
 from decimal import Decimal
 from django.core import signing
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
@@ -15,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from django_filters.rest_framework import DjangoFilterBackend
 
-from .models import Book, Order, OrderItem, ContactInquiry, PaymentTransaction
+from .models import Book, Order, OrderItem, ContactInquiry, PaymentTransaction, TAXONOMY_CACHE_KEY
 from .serializers import BookSerializer, OrderSerializer, OrderItemSerializer, ContactInquirySerializer, sanitize_text
 from .pagination import BookPagination
 from .filters import BookFilter
@@ -118,7 +119,7 @@ class BookViewSet(viewsets.ModelViewSet):
         filters.OrderingFilter,
     ]
     filterset_class = BookFilter
-    search_fields = ['title', 'author', 'description', 'subcategory', 'language', 'isbn']
+    search_fields = ['title', 'author', 'subcategory', 'language', 'isbn']
     ordering_fields = ['price', 'title', 'published_date', 'stock', 'created_at']
     ordering = ['-id']
 
@@ -286,8 +287,12 @@ class BookViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
     def taxonomy(self, request):
         """
-        Returns structured category and subcategory hierarchy with active live counts.
+        Returns structured category and subcategory hierarchy with active live counts (cached in Redis/cache).
         """
+        cached_payload = cache.get(TAXONOMY_CACHE_KEY)
+        if cached_payload is not None:
+            return Response(cached_payload)
+
         taxonomy_data = {
             "Science": [
                 "Physics",
@@ -345,11 +350,13 @@ class BookViewSet(viewsets.ModelViewSet):
                 "total_books": category_counts.get(cat.lower(), 0),
             }
 
-        return Response({
+        payload = {
             "categories": stats,
             "total_catalog_size": catalog_metrics['total_catalog_size'] or 0,
             "in_stock_count": catalog_metrics['in_stock_count'] or 0,
-        })
+        }
+        cache.set(TAXONOMY_CACHE_KEY, payload, timeout=300)
+        return Response(payload)
 
 
 class OrderViewSet(viewsets.ModelViewSet):
@@ -387,11 +394,10 @@ class OrderViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(Q(user__username__iexact=username.strip()) | Q(customer_name__iexact=username.strip()))
             return qs.order_by('-id')
 
-        # Regular authenticated users: strictly scope to orders they purchased or items they sell
-        return qs.filter(
-            Q(user=user) |
-            Q(items__book__seller=user)
-        ).distinct().order_by('-id')
+        # Regular authenticated users: indexed subqueries instead of LEFT OUTER JOIN + DISTINCT
+        buyer_order_ids = Order.objects.filter(user=user).values_list('id', flat=True)
+        seller_order_ids = OrderItem.objects.filter(book__seller=user).values_list('order_id', flat=True)
+        return qs.filter(Q(id__in=buyer_order_ids) | Q(id__in=seller_order_ids)).order_by('-id')
 
     @action(detail=False, methods=['get'], url_path='buyer-summary', permission_classes=[permissions.IsAuthenticated])
     def buyer_summary(self, request):
@@ -719,6 +725,23 @@ class OrderViewSet(viewsets.ModelViewSet):
             'payment_breakdown': payment_breakdown,
             'recent_orders': recent_orders,
         }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='pending-count', permission_classes=[permissions.IsAdminUser])
+    def pending_count(self, request):
+        """
+        Lightweight indexed COUNT(*) endpoint for the Admin Navbar badge.
+        Replaces heavy 25s admin-summary polling.
+        """
+        count = (
+            Order.objects.filter(
+                payment_method__in=['bkash', 'nagad', 'rocket', 'BKASH', 'NAGAD', 'ROCKET'],
+                payment_status='pending',
+            )
+            .exclude(status='cancelled')
+            .exclude(transaction_id='')
+            .count()
+        )
+        return Response({'count': count}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post', 'patch'], url_path='update-status', permission_classes=[permissions.IsAuthenticated])
     def update_status(self, request, pk=None):

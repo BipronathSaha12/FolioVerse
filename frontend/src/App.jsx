@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider, useCart } from './context/CartContext';
@@ -9,22 +9,35 @@ import { HeroSection } from './components/HeroSection';
 import { FilterBar } from './components/FilterBar';
 import { BookGrid } from './components/BookGrid';
 import { Pagination } from './components/Pagination';
-import { AuthModal } from './components/AuthModal';
-import { BookModal } from './components/BookModal';
-import { BookDetailModal } from './components/BookDetailModal';
-import { BuyBookModal } from './components/BuyBookModal';
-import { SellBookModal } from './components/SellBookModal';
-import { ContactModal } from './components/ContactModal';
-import { DeleteConfirmModal } from './components/DeleteConfirmModal';
-import { CartDrawer } from './components/CartDrawer';
 import { ToastContainer } from './components/Toast';
-import { BookDetailPage } from './pages/BookDetailPage';
-import { CartPage } from './pages/CartPage';
-import { CheckoutPage } from './pages/CheckoutPage';
-import { SellerDashboardPage } from './pages/SellerDashboardPage';
-import { BuyerDashboardPage } from './pages/BuyerDashboardPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { RefreshCw, BookOpen, ShoppingBag, ShieldCheck, Mail, Phone } from 'lucide-react';
+import { RefreshCw, BookOpen, Mail, Phone } from 'lucide-react';
+
+// Lazy-loaded routes and modals for fast initial bundle delivery
+const BookDetailPage = lazy(() => import('./pages/BookDetailPage').then((m) => ({ default: m.BookDetailPage })));
+const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
+const SellerDashboardPage = lazy(() => import('./pages/SellerDashboardPage').then((m) => ({ default: m.SellerDashboardPage })));
+const BuyerDashboardPage = lazy(() => import('./pages/BuyerDashboardPage').then((m) => ({ default: m.BuyerDashboardPage })));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
+const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
+const BookModal = lazy(() => import('./components/BookModal').then((m) => ({ default: m.BookModal })));
+const BookDetailModal = lazy(() => import('./components/BookDetailModal').then((m) => ({ default: m.BookDetailModal })));
+const BuyBookModal = lazy(() => import('./components/BuyBookModal').then((m) => ({ default: m.BuyBookModal })));
+const SellBookModal = lazy(() => import('./components/SellBookModal').then((m) => ({ default: m.SellBookModal })));
+const ContactModal = lazy(() => import('./components/ContactModal').then((m) => ({ default: m.ContactModal })));
+const DeleteConfirmModal = lazy(() => import('./components/DeleteConfirmModal').then((m) => ({ default: m.DeleteConfirmModal })));
+const CartDrawer = lazy(() => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-16 flex items-center justify-center">
+      <div className="flex items-center gap-3 text-sm font-semibold text-slate-400">
+        <RefreshCw className="w-5 h-5 animate-spin text-cyan-400" />
+        <span>Loading view...</span>
+      </div>
+    </div>
+  );
+}
 
 function CatalogHome({
   totalBooks,
@@ -177,8 +190,9 @@ function CatalogHome({
 
 function FolioVerseContent() {
   const navigate = useNavigate();
-  const { isAuthenticated, isAdmin, isSeller } = useAuth();
-  const { openCart, addToCart } = useCart();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
+  const { addToCart, isCartOpen, toastMessage } = useCart();
 
   // Books state
   const [books, setBooks] = useState([]);
@@ -206,9 +220,6 @@ function FolioVerseContent() {
   const [sellModalOpen, setSellModalOpen] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState({ open: false, book: null });
-
-  // Cart toast sync
-  const { toastMessage } = useCart();
 
   // Toast notifications
   const [toasts, setToasts] = useState([]);
@@ -298,16 +309,10 @@ function FolioVerseContent() {
   }, [currentPage, debouncedSearch, categoryFilter, subcategoryFilter, inStockOnly, ordering, addToast]);
 
   useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
-
-  // Check health on startup
-  useEffect(() => {
-    bookService
-      .checkHealth()
-      .then(() => setApiConnected(true))
-      .catch(() => setApiConnected(false));
-  }, []);
+    if (location.pathname === '/') {
+      fetchBooks();
+    }
+  }, [location.pathname, fetchBooks]);
 
   // Reset all filters
   const handleResetFilters = () => {
@@ -374,7 +379,8 @@ function FolioVerseContent() {
 
       {/* React Router Routes View Area */}
       <div className="flex-1">
-        <Routes>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
           {/* Main Catalog Home */}
           <Route
             path="/"
@@ -476,96 +482,108 @@ function FolioVerseContent() {
           {/* Fallback to Home */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </div>
 
-      {/* Buy Book Instant Checkout Modal (Fallback) */}
-      <BuyBookModal
-        isOpen={buyModal.open}
-        book={buyModal.book}
-        onClose={() => setBuyModal({ open: false, book: null })}
-        onSuccess={(msg) => {
-          addToast(msg, 'success', 'Order Confirmed');
-          fetchBooks();
-        }}
-      />
+      {/* Lazy-Loaded Modals & Drawers (fetched only when opened) */}
+      <Suspense fallback={null}>
+        {buyModal.open && (
+          <BuyBookModal
+            isOpen={buyModal.open}
+            book={buyModal.book}
+            onClose={() => setBuyModal({ open: false, book: null })}
+            onSuccess={(msg) => {
+              addToast(msg, 'success', 'Order Confirmed');
+              fetchBooks();
+            }}
+          />
+        )}
 
-      {/* Sell a Book Listing Modal */}
-      <SellBookModal
-        isOpen={sellModalOpen}
-        onClose={() => setSellModalOpen(false)}
-        onSuccess={(msg) => {
-          addToast(msg, 'success', 'Book Listed for Sale');
-          fetchBooks();
-        }}
-      />
+        {sellModalOpen && (
+          <SellBookModal
+            isOpen={sellModalOpen}
+            onClose={() => setSellModalOpen(false)}
+            onSuccess={(msg) => {
+              addToast(msg, 'success', 'Book Listed for Sale');
+              fetchBooks();
+            }}
+          />
+        )}
 
-      {/* Contact Modal */}
-      <ContactModal
-        isOpen={contactModalOpen}
-        onClose={() => setContactModalOpen(false)}
-        onSuccess={(msg) => addToast(msg, 'success', 'Message Prepared')}
-      />
+        {contactModalOpen && (
+          <ContactModal
+            isOpen={contactModalOpen}
+            onClose={() => setContactModalOpen(false)}
+            onSuccess={(msg) => addToast(msg, 'success', 'Message Prepared')}
+          />
+        )}
 
-      {/* Book Detail Modal (Fallback for quick modal views) */}
-      <BookDetailModal
-        isOpen={detailModal.open}
-        book={detailModal.book}
-        onClose={() => setDetailModal({ open: false, book: null })}
-        onBuy={(book) => {
-          setDetailModal({ open: false, book: null });
-          addToCart(book, 1);
-          navigate('/checkout');
-        }}
-        onEdit={(book) => {
-          setDetailModal({ open: false, book: null });
-          setBookModal({ open: true, book });
-        }}
-        onDelete={(book) => {
-          setDetailModal({ open: false, book: null });
-          setDeleteModal({ open: true, book });
-        }}
-        isAuthenticated={isAuthenticated}
-        onRequireAuth={handleRequireAuth}
-      />
+        {detailModal.open && (
+          <BookDetailModal
+            isOpen={detailModal.open}
+            book={detailModal.book}
+            onClose={() => setDetailModal({ open: false, book: null })}
+            onBuy={(book) => {
+              setDetailModal({ open: false, book: null });
+              addToCart(book, 1);
+              navigate('/checkout');
+            }}
+            onEdit={(book) => {
+              setDetailModal({ open: false, book: null });
+              setBookModal({ open: true, book });
+            }}
+            onDelete={(book) => {
+              setDetailModal({ open: false, book: null });
+              setDeleteModal({ open: true, book });
+            }}
+            isAuthenticated={isAuthenticated}
+            onRequireAuth={handleRequireAuth}
+          />
+        )}
 
-      {/* Edit / Add Book Modal */}
-      <BookModal
-        isOpen={bookModal.open}
-        bookToEdit={bookModal.book}
-        onClose={() => setBookModal({ open: false, book: null })}
-        onSuccess={(msg) => {
-          addToast(msg, 'success');
-          fetchBooks();
-        }}
-      />
+        {bookModal.open && (
+          <BookModal
+            isOpen={bookModal.open}
+            bookToEdit={bookModal.book}
+            onClose={() => setBookModal({ open: false, book: null })}
+            onSuccess={(msg) => {
+              addToast(msg, 'success');
+              fetchBooks();
+            }}
+          />
+        )}
 
-      {/* Delete Confirmation Modal */}
-      <DeleteConfirmModal
-        isOpen={deleteModal.open}
-        book={deleteModal.book}
-        onClose={() => setDeleteModal({ open: false, book: null })}
-        onSuccess={(msg) => {
-          addToast(msg, 'success', 'Book Removed');
-          fetchBooks();
-        }}
-      />
+        {deleteModal.open && (
+          <DeleteConfirmModal
+            isOpen={deleteModal.open}
+            book={deleteModal.book}
+            onClose={() => setDeleteModal({ open: false, book: null })}
+            onSuccess={(msg) => {
+              addToast(msg, 'success', 'Book Removed');
+              fetchBooks();
+            }}
+          />
+        )}
 
-      {/* Authentication Modal with Role Selection (Buyer vs Seller) and Demo Logins */}
-      <AuthModal
-        isOpen={authModal.open}
-        initialMode={authModal.mode}
-        initialRole={authModal.role}
-        onClose={() => setAuthModal({ open: false, mode: 'login', role: 'buyer' })}
-        onSuccess={(msg) => addToast(msg, 'success', 'Authenticated')}
-      />
+        {authModal.open && (
+          <AuthModal
+            isOpen={authModal.open}
+            initialMode={authModal.mode}
+            initialRole={authModal.role}
+            onClose={() => setAuthModal({ open: false, mode: 'login', role: 'buyer' })}
+            onSuccess={(msg) => addToast(msg, 'success', 'Authenticated')}
+          />
+        )}
 
-      {/* Slide-out Cart Drawer with Multi-Option Checkout */}
-      <CartDrawer
-        onOrderPlaced={(order) => {
-          addToast(`Order #${order.order_number} successfully placed!`, 'success', 'Order Confirmed');
-          fetchBooks();
-        }}
-      />
+        {isCartOpen && (
+          <CartDrawer
+            onOrderPlaced={(order) => {
+              addToast(`Order #${order.order_number} successfully placed!`, 'success', 'Order Confirmed');
+              fetchBooks();
+            }}
+          />
+        )}
+      </Suspense>
 
       {/* Professional Bookstore Footer */}
       <footer className="border-t border-slate-800/80 bg-slate-950/95 pt-8 pb-7">

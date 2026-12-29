@@ -41,6 +41,7 @@ class RedisInventoryManager:
     """
 
     KEY_PREFIX = "folioverse:stock:"
+    _pool_clients = {}
 
     @classmethod
     def get_stock_key(cls, book_id):
@@ -49,29 +50,30 @@ class RedisInventoryManager:
     @classmethod
     def get_raw_redis_client(cls):
         """
-        Attempts to obtain a raw Redis client connection.
+        Obtains a pooled Redis client without issuing redundant PING round-trips per operation.
         Returns None if Redis is not configured or unavailable.
         """
+        redis_url = getattr(settings, 'REDIS_URL', '').strip()
+        if not redis_url:
+            return None
+
         try:
             import django_redis
-            client = django_redis.get_redis_connection("default")
-            client.ping()
-            return client
+            return django_redis.get_redis_connection("default")
         except Exception:
             pass
 
-        redis_url = getattr(settings, 'REDIS_URL', '').strip()
-        if redis_url:
-            try:
-                import redis
-                client = redis.Redis.from_url(redis_url, socket_timeout=2)
-                client.ping()
-                return client
-            except Exception as e:
-                logger.warning(f"Could not connect to Redis via REDIS_URL: {e}")
-                return None
+        if redis_url in cls._pool_clients:
+            return cls._pool_clients[redis_url]
 
-        return None
+        try:
+            import redis
+            client = redis.Redis.from_url(redis_url, socket_timeout=2, retry_on_timeout=True)
+            cls._pool_clients[redis_url] = client
+            return client
+        except Exception as e:
+            logger.warning(f"Could not initialize Redis client via REDIS_URL: {e}")
+            return None
 
     @classmethod
     def warm_stock(cls, book_id, stock):

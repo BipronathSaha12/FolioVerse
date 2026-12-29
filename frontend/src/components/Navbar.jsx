@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/api';
-import folioverseLogo from '../assets/projects/folioverse_logo.jpg';
+import folioverseLogo from '../assets/projects/folioverse_logo.webp';
 import {
   BookOpen,
   PlusCircle,
@@ -45,13 +45,12 @@ export const Navbar = ({
   const { totalItems, subtotal, openCart } = useCart();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
-  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [literatureMenuOpen, setLiteratureMenuOpen] = useState(false);
   const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
 
-  // Poll pending Send Money verifications badge for Store Administrators
+  // Poll lightweight pending Send Money verification count for Store Administrators
   useEffect(() => {
     if (!isAuthenticated || !isAdmin) {
       setPendingApprovalCount(0);
@@ -59,22 +58,25 @@ export const Navbar = ({
     }
     let active = true;
     const fetchPendingCount = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
       try {
-        const res = await orderService.getAdminSummary();
+        const res = await orderService.getPendingCount();
         if (active) {
-          setPendingApprovalCount(res.data?.pending_verifications_count || 0);
+          setPendingApprovalCount(res.data?.count || 0);
         }
       } catch {
         // Ignore silent badge refresh errors
       }
     };
     fetchPendingCount();
-    const timer = setInterval(fetchPendingCount, 25000);
+    const timer = setInterval(fetchPendingCount, 60000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [isAuthenticated, isAdmin, location.pathname]);
+  }, [isAuthenticated, isAdmin]);
 
   // Close dropdown on escape key
   useEffect(() => {
@@ -155,6 +157,9 @@ export const Navbar = ({
               <img
                 src={folioverseLogo}
                 alt="FolioVerse Logo"
+                width={44}
+                height={44}
+                decoding="async"
                 className="w-full h-full object-cover object-[center_35%] rounded-[10px] sm:rounded-[14px] bg-slate-950"
               />
               <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5 sm:h-3 sm:w-3">
