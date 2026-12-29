@@ -276,11 +276,22 @@ Rather than relying on brittle third-party sandbox servers that require external
 
 ---
 
-## 6. Summary Checklist for Testing Rollout
+## 6. Implemented Production Flow (Manual Send Money & Admin Approval — `v2.0`)
 
-- [x] Architecture Specification Document created ([doc/paymentGatwayGuide.md](file:///f:/Projects/FolioVerse/doc/paymentGatwayGuide.md)).
-- [ ] Implement backend `PaymentTransaction` model & migrations.
-- [ ] Implement pluggable `PaymentGatewayProvider` with `SimulatorProvider`.
-- [ ] Build React `MfsGatewayModal.jsx` with QR Code, OTP, and PIN screens.
-- [ ] Connect `CartDrawer.jsx` and `BuyBookModal.jsx` to the new gateway workflow.
-- [ ] Test the complete purchase cycle in Mozilla Firefox.
+The active codebase implements a **hardened Manual Send Money MFS Escrow Workflow** for **bKash**, **Nagad**, and **Rocket** against the official Send Money number **`01305491964`**:
+
+1. **Order Creation (`POST /api/orders/` or `POST /api/books/<id>/buy/`)**:
+   - Atomically reserves stock via pooled Redis Lua + PostgreSQL `select_for_update()`.
+   - Strips any client-supplied `transaction_id`, keeps `payment_status = 'pending'`, and returns a short-lived HMAC-signed `payment_token` (30-minute TTL).
+2. **Gateway Initiation (`POST /api/orders/gateway-initiate/`)**:
+   - Requires either the signed `payment_token` or authenticated order ownership (`403 Forbidden` otherwise).
+   - Enforces authoritative `order.total_amount` from the database and rejects re-initiation if a `PENDING_VERIFICATION` proof already exists.
+3. **Send Money Proof Submission (`POST /api/orders/gateway-submit-payment/`)**:
+   - Authorized via signed `payment_token` or order ownership.
+   - Validates 11-digit sender mobile number and unique alphanumeric `TrxID`, transitions `PaymentTransaction` to `PENDING_VERIFICATION` (blocking double-submission overwrites), and keeps `Order.payment_status = 'pending'`.
+4. **Admin Verification Queue (`GET /api/orders/pending-count/`, `GET /api/orders/admin-summary/`, `POST /api/orders/<id>/update-status/`)**:
+   - Only Store Administrators (`is_staff` / `is_superuser`) can mark MFS orders `paid` (`processing`) or reject (`cancelled` + automatic stock restoration).
+   - Cancelling an unsubmitted session via `POST /api/orders/gateway-cancel/` or letting Celery's `expire_stale_unpaid_mfs_orders` task run after 20 minutes automatically restores reserved PostgreSQL and Redis stock.
+   - Legacy simulated OTP/PIN/QR endpoints have been removed.
+
+*(Note: Previous Approach 1/2/3 blueprint notes in Sections 1–5 are preserved above for future SSLCommerz / Direct bKash PGW migration reference.)*

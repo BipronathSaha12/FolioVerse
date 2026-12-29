@@ -8,43 +8,46 @@
 
 ## 1. Frontend Architectural Overview
 
-The FolioVerse frontend is built using **React 19**, **React Router v7**, and **Vite 8**, styled with **Tailwind CSS v4** and a modern glassmorphism design token system. It replaces purely modal state with real deep-linkable URL paths (`/books/:id`, `/cart`, `/checkout`), enabling direct browser bookmarks, native history traversal, and SEO indexing while maintaining sub-second client-side transitions.
+The FolioVerse frontend is built using **React 19**, **React Router v7**, and **Vite 8.4**, styled with **Tailwind CSS v4** and a modern glassmorphism design token system. It uses deep-linkable URL paths (`/books/:id`, `/cart`, `/checkout`, `/dashboard/*`), `React.lazy()` + `<Suspense>` code splitting (`412.81 kB` main bundle), and an optimized **`3.1 KB` WebP** logo asset.
 
 ```text
 frontend/src/
 ├── assets/
 │   └── projects/
-│       └── folioverse_logo.jpg       # High-resolution official brand logo
+│       └── folioverse_logo.webp      # Optimized 3.1 KB WebP brand logo
 ├── components/
-│   ├── AdminDashboardModal.jsx       # Live DB executive admin dashboard with order moderation & MFS analytics
+│   ├── AdminDashboardModal.jsx       # Live DB admin dashboard with Send Money verification queue
 │   ├── BuyerDashboardModal.jsx       # Dedicated buyer account & purchase analytics portal
 │   ├── SellerDashboardModal.jsx      # Dedicated seller operations portal (order fulfillment & catalog pricing)
-│   ├── PaymentGatewayModal.jsx       # Interactive MFS payment gateway modal (QR, OTP, PIN)
+│   ├── MfsGatewayModal.jsx           # Manual Send Money MFS modal (01305491964 + TrxID proof)
 │   ├── AuthModal.jsx                 # Role onboarding (Buyer vs Seller) & 1-click demo logins
 │   ├── BookCard.jsx                  # Golden 3:4 portrait aspect ratio book card with Add to Cart & Buy
 │   ├── BookDetailModal.jsx           # Modal fallback viewer for quick preview
 │   ├── BookGrid.jsx                  # Responsive 1..5 column fluid book card grid
 │   ├── BookModal.jsx                 # CRUD creation and modification modal
 │   ├── BuyBookModal.jsx              # Concurrency-safe atomic checkout dialog with multi-payment choices
-│   ├── CartDrawer.jsx                # Slide-out shopping cart drawer (bKash, Nagad, Rocket, COD)
+│   ├── CartDrawer.jsx                # Lazy-loaded slide-out cart drawer (bKash, Nagad, Rocket, COD)
 │   ├── ContactModal.jsx              # Contact modal (routes to bipronathsaha@gmail.com)
 │   ├── DeleteConfirmModal.jsx        # Deletion confirmation modal
 │   ├── FilterBar.jsx                 # Horizontal category tabs & subcategory pills
 │   ├── HeroSection.jsx               # Digital bookstore hero, role CTAs, and live stats
-│   ├── Navbar.jsx                    # Responsive header with role-aware dashboard pills & Cart badge
+│   ├── Navbar.jsx                    # Responsive header with lightweight pending-count badge & Cart pill
 │   ├── Pagination.jsx                # Sliding window pagination with direct page jump
 │   └── Toast.jsx                     # Non-intrusive floating alert notifications
 ├── context/
 │   ├── AuthContext.jsx               # Auth state machine (user, token, role, login, logout, register)
-│   └── CartContext.jsx               # Cart state machine (items, quantities, subtotal, persistence)
+│   └── CartContext.jsx               # Memoized cart state machine (items, quantities, subtotal, persistence)
 ├── pages/
 │   ├── HomePage.jsx                  # Main catalog browsing, filtering, search, and hero showcase
 │   ├── BookDetailPage.jsx            # Deep-linked book detail page (/books/:id) with metadata
 │   ├── CartPage.jsx                  # Dedicated full-page shopping cart view (/cart)
-│   └── CheckoutPage.jsx              # Standalone multi-step checkout view (/checkout)
+│   ├── CheckoutPage.jsx              # Standalone multi-step checkout view (/checkout)
+│   ├── BuyerDashboardPage.jsx        # /dashboard/buyer route
+│   ├── SellerDashboardPage.jsx       # /dashboard/seller route
+│   └── AdminDashboardPage.jsx        # /dashboard/admin route
 ├── services/
-│   └── api.js                        # Axios instance with auth interceptors & endpoint mappings
-├── App.jsx                           # React Router v7 routes orchestrator & modal coordinator
+│   └── api.js                        # Centralized Axios client (15s timeout & token injection)
+├── App.jsx                           # React Router v7 lazy-loaded routes & modals
 ├── index.css                         # Custom glassmorphism design tokens & animations
 └── main.jsx                          # React DOM entry point
 ```
@@ -61,12 +64,15 @@ FolioVerse upgraded from monolithic modal state to first-class URL routing via *
 | `/` | `HomePage` | Primary storefront, hero banner, multi-genre filtering, search bar, and 2,000-book catalog grid. |
 | `/books/:id` | `BookDetailPage` | Dedicated, shareable book page with complete description, author info, condition, stock availability, and instant purchase. |
 | `/cart` | `CartPage` | Dedicated full-page shopping cart view with item adjustment and order summary. |
-| `/checkout` | `CheckoutPage` | Focused checkout flow with shipping address input, payment method selection, and MFS payment gateway launcher. |
+| `/checkout` | `CheckoutPage` | Focused checkout flow with shipping address input, payment method selection, and MFS Send Money modal launcher. |
+| `/dashboard/buyer` | `BuyerDashboardPage` | Dedicated Buyer personal analytics & order tracking portal. |
+| `/dashboard/seller` | `SellerDashboardPage` | Dedicated Seller catalog & order fulfillment portal. |
+| `/dashboard/admin` | `AdminDashboardPage` | Store Administrator analytics & Send Money verification queue. |
 
-### Benefits:
-- **Direct Bookmarks & Sharing**: Users and sellers can share links directly to specific book listings (`https://folioverse.vercel.app/books/42`).
-- **Browser History Support**: Native back and forward buttons work seamlessly without closing application state.
-- **Search Engine Indexing**: Clean URLs enable search engines to crawl and index individual book titles.
+### Performance Highlights:
+- **Route & Modal Code Splitting**: All secondary pages and modals are loaded via `React.lazy()` and `<Suspense>` only when navigated to or opened.
+- **Route-Aware Initial Fetch**: `App.jsx` fetches catalog page 1 only on `/` rather than over-fetching on deep-linked routes.
+- **Visibility-Aware Badge Polling**: `Navbar.jsx` polls `/api/orders/pending-count/` every 60s only when `document.visibilityState !== 'hidden'`.
 
 ---
 
@@ -139,7 +145,7 @@ The navigation system (`Navbar.jsx`) is engineered for seamless operation on dev
 
 ## 5. Centralized API Service (`services/api.js`)
 
-All communication with the Django REST Framework backend routes through a centralized Axios client with automatic token injection:
+All communication with the Django REST Framework backend routes through a centralized Axios client (`timeout: 15000` ms) with automatic token injection:
 
 ```javascript
 export const orderService = {
@@ -149,13 +155,11 @@ export const orderService = {
   getBuyerSummary: (params = {}) => api.get('/orders/buyer-summary/', { params }),
   getSellerSummary: (params = {}) => api.get('/orders/seller-summary/', { params }),
   getAdminSummary: (params = {}) => api.get('/orders/admin-summary/', { params }),
+  getPendingCount: () => api.get('/orders/pending-count/'),
   updateOrderStatus: (id, data) => api.post(`/orders/${id}/update-status/`, data),
-  // MFS Interactive Gateway Suite
+  // MFS Manual Send Money Gateway Suite
   gatewayInitiate: (data) => api.post('/orders/gateway-initiate/', data),
-  gatewaySendOtp: (data) => api.post('/orders/gateway-send-otp/', data),
-  gatewayVerifyOtp: (data) => api.post('/orders/gateway-verify-otp/', data),
-  gatewayConfirmPin: (data) => api.post('/orders/gateway-confirm-pin/', data),
-  gatewayQrScan: (data) => api.post('/orders/gateway-qr-scan/', data),
+  gatewaySubmitPayment: (data) => api.post('/orders/gateway-submit-payment/', data),
   gatewayCancel: (data) => api.post('/orders/gateway-cancel/', data),
 };
 ```

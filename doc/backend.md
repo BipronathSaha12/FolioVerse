@@ -15,12 +15,13 @@ The FolioVerse backend is engineered using **Django 5.2** and **Django REST Fram
 ```text
 backend/
 ├── accounts/
+│   ├── authentication.py      # ExpiringTokenAuthentication (AUTH_TOKEN_TTL_DAYS)
 │   ├── models.py              # UserProfile with first-class Role enum (ADMIN, SELLER, BUYER)
-│   ├── serializers.py         # User & registration serializers with role assignment
-│   ├── throttles.py           # Composite IP+Username rate throttles (LoginCompositeRateThrottle)
-│   ├── urls.py                # Auth routing (/api/register/, /api/login/, /api/user/)
+│   ├── serializers.py         # User & registration serializers (min 8-char password, role assignment)
+│   ├── throttles.py           # Composite IP+Username (5/min) & checkout burst (10/min) throttles
+│   ├── urls.py                # Auth routing (/api/register/, /api/login/, /api/user/, /api/logout/)
 │   ├── views.py               # Auth API views with token rotation & session termination
-│   └── tests.py               # Auth and RBAC unit tests
+│   └── tests.py               # Auth, RBAC, and token expiry unit tests
 ├── books/
 │   ├── management/
 │   │   └── commands/
@@ -28,14 +29,15 @@ backend/
 │   │       ├── seed_bookstore.py       # High-speed bulk generator for 2,000 categorized books
 │   │       └── seed_books.py           # Base seed script
 │   ├── filters.py             # Custom django-filter FilterSet
-│   ├── models.py              # Enriched Book, Order, OrderItem, ContactInquiry, PaymentTransaction
-│   ├── pagination.py          # 10-item PageNumberPagination with count optimization
-│   ├── payment_gateway.py     # Interactive MFS payment gateway engine (bKash, Nagad, Rocket)
+│   ├── models.py              # Book, Order, OrderItem, ContactInquiry, PaymentTransaction + indexes
+│   ├── pagination.py          # 10-item PageNumberPagination
+│   ├── payment_gateway.py     # Manual Send Money MFS gateway (01305491964) & stock restore
 │   ├── permissions.py         # IsOwnerOrReadOnly, IsOrderParticipantOrAdmin, IsContactManagerOrSubmitOnly
-│   ├── redis_inventory.py     # Redis Lua script atomic stock decrement engine & rollback compensator
-│   ├── serializers.py         # XSS-sanitized serializers with locked fields & seller attribution
-│   ├── test_security.py       # 14-test Security Hardening test suite (CORS, CSP, IDOR, Throttling)
-│   ├── tests.py               # Core bookstore, order checkout, buy, and summary test suite (31 tests)
+│   ├── redis_inventory.py     # Pooled Redis Lua atomic stock decrement engine & fallback lock
+│   ├── serializers.py         # XSS tag-stripping serializers with locked fields
+│   ├── tasks.py               # Celery beat task expiring abandoned unpaid MFS orders
+│   ├── test_security.py       # Security Hardening test suite (CORS, CSP, IDOR, Throttling)
+│   ├── tests.py               # Bookstore, concurrency, payment_token, and optimization test suite
 │   ├── urls.py                # REST router for books, orders, payments, taxonomy, and contact
 │   └── views.py               # BookViewSet, OrderViewSet, ContactViewSet with SQL-pushdown summaries
 ├── folioverse_api/
@@ -52,16 +54,21 @@ backend/
 ## 2. Horizontal Scaling & Data Layer
 
 ### 2.1 Read/Write Database Splitting (`db_router.py`)
-To enable horizontal scalability across read replicas while preserving absolute consistency for transactional writes:
-- **`default` (Primary Write Master)**: Handles all `INSERT`, `UPDATE`, `DELETE`, schema migrations, and `select_for_update()` transactional queries.
-- **`read_replica` (Read Replica Pool)**: Handles read-only catalog browsing (`SELECT` queries on `Book`, `Taxonomy`, and search filters).
+To enable horizontal scalability across read replicas while guaranteeing read-your-own-writes consistency for authentication and checkout:
+- **`default` (Primary Write Master)**: Handles all `INSERT`, `UPDATE`, `DELETE`, schema migrations, `select_for_update()` transactional locks, plus all reads on `auth`, `authtoken`, `accounts`, `sessions`, `Order`, `OrderItem`, `PaymentTransaction`, and `ContactInquiry`.
+- **`replica` (Read Replica Pool)**: Handles read-only `Book` catalog browsing and search when `DATABASE_REPLICA_URL` is configured.
 - **`PrimaryReplicaRouter`**:
   ```python
   class PrimaryReplicaRouter:
       def db_for_read(self, model, **hints):
-          # Catalog reads can be routed to read replicas when configured
-          if model._meta.app_label == 'books' and not hints.get('for_write', False):
-              return 'read_replica' if 'read_replica' in settings.DATABASES else 'default'
+          if hints.get('force_primary'):
+              return 'default'
+          is_catalog_read = (
+              model._meta.app_label == 'books'
+              and model._meta.model_name == 'book'
+          )
+          if is_catalog_read and 'replica' in settings.DATABASES:
+              return 'replica'
           return 'default'
 
       def db_for_write(self, model, **hints):
@@ -74,24 +81,22 @@ To enable horizontal scalability across read replicas while preserving absolute 
           return db == 'default'
   ```
 
-### 2.2 Redis Lua Inventory Engine (`redis_inventory.py`)
-To prevent database connection exhaustion and race conditions during high-volume flash sales (100k+ concurrent shoppers):
+### 2.2 Redis Lua Inventory Engine & Row-Lock Consistency (`redis_inventory.py`)
+To prevent lock contention and overselling during high-volume flash sales:
+- **Pooled Connection (Zero-`PING` Overhead)**: `get_raw_redis_client()` reuses pooled connections directly without an extra `PING` round-trip per call.
 - **Atomic Lua Script**:
   ```lua
-  local key = KEYS[1]
-  local qty = tonumber(ARGV[1])
-  local current = tonumber(redis.call('get', key) or '0')
-  if current >= qty then
-      local remaining = redis.call('decrby', key, qty)
-      return {1, remaining}
-  else
-      return {0, current}
-  end
+  local current = redis.call('GET', KEYS[1])
+  if not current then return -1 end
+  current = tonumber(current)
+  local requested = tonumber(ARGV[1])
+  if current < requested then return -2 end
+  return redis.call('DECRBY', KEYS[1], requested)
   ```
-- **Two-Phase Reservation & Compensation**:
-  1. **Phase 1 (Redis Reservation)**: Atomic stock decrement is verified in sub-millisecond memory via Redis Lua script. If stock is insufficient, the request is immediately rejected before touching PostgreSQL.
-  2. **Phase 2 (Database Persistence)**: Once reserved, database row updates and `Order`/`OrderItem` records are created in an atomic transaction.
-  3. **Compensating Rollback**: If PostgreSQL persistence fails or encounters a deadlock, `RedisInventoryManager.rollback_stock(book_id, qty)` automatically restores Redis stock, ensuring zero stock leakage.
+- **Two-Phase Reservation & Sorted `select_for_update()`**:
+  1. **Phase 1 (Redis / Thread-Locked Fallback)**: Atomic stock decrement is verified in memory via Lua (or `_fallback_lock` when offline).
+  2. **Phase 2 (PostgreSQL Row Guard)**: Inside `transaction.atomic()`, `Book.objects.select_for_update()` locks rows in sorted `book_id` order and decrements stock with `_skip_redis_warm = True`, preventing deadlocks and out-of-order overwrites.
+  3. **Compensating Rollback & TTL**: Failed DB persistence or session cancellation rolls back stock immediately, and `expire_stale_unpaid_mfs_orders` expires abandoned unpaid MFS orders after 20 minutes.
 
 ---
 
@@ -122,7 +127,7 @@ class UserProfile(models.Model):
 ## 4. Models & Database Engineering (`models.py`)
 
 ### 4.1 The `Book` Model
-- Enriched with catalog taxonomy, stock constraints, pricing validation, and composite B-Tree indexes:
+- Enriched with catalog taxonomy, stock constraints, pricing validation, and composite B-Tree + PostgreSQL `pg_trgm` GIN indexes (`title`, `author`, `subcategory` via migration `0010`):
   - `(category, subcategory)`
   - `(status, stock)`
   - `(author, title)`
@@ -132,22 +137,21 @@ class UserProfile(models.Model):
   - `stock == 0` $\rightarrow$ `sold`
   - `stock <= 3` $\rightarrow$ `low_stock`
   - `stock > 3` $\rightarrow$ `available`
-- Database-level check constraints: `price >= 0`, `stock >= 0`.
+- Database-level check constraints: `price >= 180` (`book_price_min_180`), `stock >= 0` (`book_stock_non_negative`).
+- Signal-invalidated `taxonomy()` response caching (`TAXONOMY_CACHE_KEY`, 300s TTL).
 
 ### 4.2 The `Order` and `OrderItem` Models
 - **`Order`**:
   - `order_number`: Unique business tracking identifier (`FV-ORD-<timestamp>-<rand>`).
-  - `user`: Foreign key to `auth.User` (nullable for guest checkout).
-  - Customer demographics: `customer_name`, `customer_email`, `customer_phone`, `shipping_address`.
-  - Payment details: `payment_method` (`bkash`, `nagad`, `rocket`, `cod`), `payment_status` (`pending`, `paid`, `failed`), `transaction_id`.
-  - Status lifecycle: `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`.
-  - Financials: `total_amount` (Decimal with precision 10, 2).
+  - `user`: Foreign key to `auth.User` (resolved strictly from `request.user` when authenticated; `None` for guest checkout).
+  - Composite indexes on `(status, payment_status)`, `(payment_method, payment_status)`, `(user, -id)`, `transaction_id`, and `customer_email`.
+  - State guards in `update_status()` reject reactivating `cancelled` orders or downgrading `paid` orders.
 - **`OrderItem`**:
-  - Captures historical pricing, book reference, quantity, line subtotal, title, author, category, cover image, and seller attribution.
+  - Captures historical pricing, book reference, quantity, line subtotal, title, author, category, cover image, with indexes on `(book, order)` and `category`.
 
 ### 4.3 The `PaymentTransaction` Model
-- Session-based state machine for the MFS Payment Gateway simulator.
-- Tracks `session_id` (UUID), `provider` (bKash/Nagad/Rocket), `status` (`INITIATED`, `OTP_SENT`, `OTP_VERIFIED`, `PAID`, `EXPIRED`, `FAILED`), 6-digit SMS OTP code with 2-minute expiration, PIN attempt counts, and generated TrxID.
+- Session-based state machine for the Manual Send Money MFS Gateway (`01305491964`).
+- Tracks `session_id` (UUID), `provider` (bKash/Nagad/Rocket), `status` (`INITIATED`, `PENDING_VERIFICATION`, `PAID`, `EXPIRED`, `FAILED`, `CANCELLED`), sender mobile (`customer_phone`), and unique `transaction_id`.
 
 ---
 
@@ -159,7 +163,9 @@ FolioVerse rejects loading full querysets into Python memory. All dashboard anal
 - Permission: `IsAdminUser`.
 - Returns:
   - Gross Platform Sales Volume (`Sum('total_amount')`).
-  - Cleared Revenue (`Sum('total_amount', filter=Q(payment_status='paid') | Q(status='delivered') | Q(payment_method__in=['bkash','nagad','rocket']))`).
+  - Cleared Revenue (`Sum('total_amount', filter=Q(payment_status='paid') | Q(status='delivered'))`).
+  - `pending_verifications_count` & `pending_verifications`: Submitted MFS orders (`bKash`, `Nagad`, `Rocket`) with non-empty `transaction_id` awaiting Admin approval against `01305491964`.
+- Also paired with **`GET /api/orders/pending-count/`** (`IsAdminUser`), an indexed `COUNT(*)` endpoint polled by the Admin navbar badge.
   - Total Orders, Pending Fulfillments, and Completed Orders.
   - Real-time Payment Gateway Breakdown: Order count and total revenue grouped by `bKash`, `Nagad`, `Rocket`, and `COD`.
   - Catalog Health: Total catalog size, stock units, low stock count ($\le 3$), and out-of-stock count ($= 0$).
@@ -184,24 +190,21 @@ FolioVerse rejects loading full querysets into Python memory. All dashboard anal
 
 ---
 
-## 6. Interactive MFS Payment Gateway Suite
+## 6. Manual Send Money MFS Gateway (`01305491964`)
 
-FolioVerse features an automated, carrier-authentic Mobile Financial Service (MFS) payment gateway simulator supporting **bKash**, **Nagad**, and **Rocket**:
+FolioVerse implements an Admin-verified **bKash**, **Nagad**, and **Rocket** Send Money workflow protected by HMAC-signed `payment_token` session binding:
 
 | Action | Endpoint | Purpose |
 | :--- | :--- | :--- |
-| `initiate` | `POST /api/orders/gateway-initiate/` | Creates gateway session, dynamic QR payload, expiration timestamp. |
-| `send-otp` | `POST /api/orders/gateway-send-otp/` | Dispatches 6-digit carrier SMS OTP with 2-minute validity. |
-| `verify-otp` | `POST /api/orders/gateway-verify-otp/` | Validates OTP code against session state with 3-attempt lock. |
-| `confirm-pin` | `POST /api/orders/gateway-confirm-pin/` | Validates encrypted MFS PIN, settles payment, generates authentic TrxID, and updates `Order.payment_status = 'paid'`. |
-| `qr-scan` | `POST /api/orders/gateway-qr-scan/` | Simulates instant in-app QR approval from buyer's smartphone. |
-| `cancel` | `POST /api/orders/gateway-cancel/` | Cancels active payment session safely. |
+| `initiate` | `POST /api/orders/gateway-initiate/` | Validates signed `payment_token` or owner auth, creates 10-minute gateway session enforcing DB `order.total_amount`, and returns merchant number `01305491964`. |
+| `submit-payment` | `POST /api/orders/gateway-submit-payment/` | Validates buyer's 11-digit sender number and unique `TrxID`, locks session to `PENDING_VERIFICATION` (blocking double-submit overwrites), and queues order for Admin verification. |
+| `cancel` | `POST /api/orders/gateway-cancel/` | Cancels active unpaid session (authorized via `payment_token` or owner) and restores PostgreSQL & Redis stock. |
 
 ---
 
 ## 7. Automated Testing & Verification Suite
 
-The backend test suite consists of **49 automated test cases** across `books.test_security`, `books.tests`, and `accounts.tests`:
+The backend test suite consists of **57 automated test cases** across `books.test_security`, `books.tests`, and `accounts.tests`:
 
 ```bash
 cd backend
@@ -209,15 +212,15 @@ python manage.py test books accounts
 ```
 
 ```text
-Ran 49 tests in 220.14s
+Ran 57 tests in 120.345s
 
 OK
 Destroying test database for alias 'default'...
-Found 49 test(s).
+Found 57 test(s).
 System check identified no issues (0 silenced).
 ```
 
 ### Coverage Highlights:
-- **Security Hardening (14 tests)**: IDOR cross-tenant modification rejection, IP+Username composite login rate throttling (HTTP 429), token rotation, Stored XSS sanitization, CSP/HSTS header enforcement, contact message zero-trust access.
-- **Bookstore Operations (31 tests)**: Pagination, multi-genre filtering, Bengali/English literature filters, atomic single-book buy (`/buy/`), Redis stock decrement, insufficient stock rollback compensation, `admin_summary` aggregations, and `seller_summary` fulfillment pipelines.
-- **Accounts & RBAC (4 tests)**: Registration, duplicate username rejection, credential validation, and role assignment.
+- **Security Hardening (14 tests)**: IDOR cross-tenant modification rejection, IP+Username composite login rate throttling (`HTTP 429`), token rotation, Stored XSS sanitization, CSP/HSTS header enforcement, contact message zero-trust access.
+- **Bookstore, Concurrency & Gateway Operations (38 tests)**: Seller-only book creation (`403` for buyers), atomic `/buy/` and cart rollback, signed `payment_token` enforcement, `PENDING_VERIFICATION` lock, duplicate `TrxID` checks, stale MFS order expiration, `PrimaryReplicaRouter` (`Book` on `replica`, auth/orders on `default`), cached `taxonomy()` invalidation, `/api/orders/pending-count/`, and order state guards.
+- **Accounts & RBAC (5 tests)**: Registration (`min_length=8`), duplicate username rejection, credential validation, explicit RBAC roles, and expired token rejection (`401`).

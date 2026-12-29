@@ -9,12 +9,12 @@
 ## 1. High-Level Architecture Overview
 
 FolioVerse is constructed using a decoupled, defense-in-depth, highly scalable architecture:
-- **Client Presentation Layer:** Single Page Application (SPA) built with React 19, React Router v7, Vite 8, and Tailwind CSS v4, supporting deep linking (`/books/:id`, `/cart`, `/checkout`) and responsive layouts from mobile to wide screens.
-- **Edge & Transport Security:** Strict CORS allowed origins, SecurityHeadersMiddleware (CSP, HSTS 1-year, X-Frame-Options DENY, nosniff, Permissions-Policy).
-- **API Gateway & Throttling:** Django 5.2 and Django REST Framework (DRF) running WSGI/ASGI services with composite IP+Username rate throttles.
-- **First-Class RBAC & Zero-Trust:** Database-backed role enum (`admin`, `seller`, `buyer`), eliminating client-side guessing and preventing IDOR tampering (`IsOwnerOrReadOnly`, `IsOrderParticipantOrAdmin`).
-- **High-Concurrency Caching & Flash-Sale Engine:** Redis in-memory store utilizing atomic Lua scripts to handle inventory decrements for 100k+ concurrent shoppers with compensating rollbacks.
-- **Data Layer with Read/Write Splitting:** PostgreSQL 16 (Neon Serverless) with multi-column composite B-Tree indexes, row-level locking (`select_for_update`), and database routing (`PrimaryReplicaRouter`) directing catalog queries to read replicas.
+- **Client Presentation Layer:** Single Page Application (SPA) built with React 19, React Router v7, Vite 8.4, and Tailwind CSS v4, featuring `React.lazy()` code splitting, a `3.1 KB` WebP logo, and deep linking (`/books/:id`, `/cart`, `/checkout`, `/dashboard/*`).
+- **Edge & Transport Security:** Strict `CORS_ALLOWED_ORIGINS` (no wildcard regexes), `SecurityHeadersMiddleware` (`script-src 'self'`, HSTS 1-year, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`).
+- **API Gateway & Throttling:** Django 5.2 and Django REST Framework (DRF) with `ExpiringTokenAuthentication` (7-day TTL), composite IP+Username login throttling (`5/min`), and checkout burst throttling (`10/min`).
+- **First-Class RBAC & Zero-Trust:** Database-backed role enum (`admin`, `seller`, `buyer`), enforcing seller-only book listings, signed `payment_token` checkout sessions, and order state guards.
+- **High-Concurrency Caching & Flash-Sale Engine:** Pooled Redis (zero-`PING`) Lua stock reservations paired with PostgreSQL `select_for_update()` sorted locks, Celery stale-order expiration, and signal-invalidated `taxonomy()` caching.
+- **Data Layer with Read/Write Splitting:** PostgreSQL 16 (Neon Serverless) with composite `Order`/`OrderItem` indexes, `pg_trgm` GIN trigram search indexes, and `PrimaryReplicaRouter` routing catalog `Book` reads to `'replica'` while keeping auth tokens and orders on `'default'`.
 
 ```mermaid
 graph TD
@@ -149,7 +149,7 @@ erDiagram
         string provider "bkash | nagad | rocket"
         numeric amount
         string customer_phone
-        string status "INITIATED | OTP_SENT | OTP_VERIFIED | PAID | EXPIRED | FAILED"
+        string status "INITIATED | PENDING_VERIFICATION | PAID | EXPIRED | FAILED | CANCELLED"
         string otp_code
         string transaction_id
     }
@@ -160,15 +160,16 @@ erDiagram
 ## 5. Security & Defense-in-Depth Specification
 
 1. **Layer 1: Network & Edge Security**:
-   - CSP header: `default-src 'self'`.
-   - Clickjacking prevention: `X-Frame-Options: DENY`.
-   - MIME sniffing protection: `X-Content-Type-Options: nosniff`.
+   - Strict `CORS_ALLOWED_ORIGINS` (no `*.vercel.app` / `*.onrender.com` wildcard regexes).
+   - CSP header: `default-src 'self'; script-src 'self'` (no `'unsafe-inline'` scripts).
+   - Clickjacking & MIME protection: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`.
    - Transport security: Strict HTTPS redirection and 1-year HSTS header.
-2. **Layer 2: API Gateway Throttling**:
-   - `LoginCompositeRateThrottle`: Combines IP and Username (`f"{ip}:{username}"`) to restrict login attempts to `5/minute`.
-   - `AuthAnonRateThrottle`: Limits user registration to `10/minute`.
-3. **Layer 3: Zero-Trust Access Control**:
-   - `IsOwnerOrReadOnly`: Books can only be modified or deleted by their verified owner or store admin.
-   - `IsOrderParticipantOrAdmin`: Order lists and receipts are strictly scoped to the purchasing buyer or selling merchant.
+2. **Layer 2: API Gateway, Auth & Throttling**:
+   - `ExpiringTokenAuthentication`: 7-day server-side token expiration (`AUTH_TOKEN_TTL_DAYS`), login token rotation, and logout revocation.
+   - `LoginCompositeRateThrottle` (`5/minute`), `AuthAnonRateThrottle` (`10/minute`), and `CheckoutAnonRateThrottle` (`10/minute`).
+3. **Layer 3: Zero-Trust Access Control & State Guards**:
+   - `IsOwnerOrReadOnly`: Book mutations require authenticated `seller` or `admin` role + object ownership.
+   - `IsOrderParticipantOrAdmin`: Order listings use indexed `id__in` buyer/seller subqueries; gateway sessions require HMAC-signed `payment_token` or owner auth.
+   - Order state guards prevent reviving cancelled orders or downgrading paid orders; only Store Admins can verify MFS `TrxID` proofs (`01305491964`).
 4. **Layer 4: CI/CD Automated Vulnerability Scanning**:
-   - GitHub Actions workflow (`security-audit.yml`) runs `pip-audit`, `bandit` SAST, `check --deploy`, and `npm audit`.
+   - GitHub Actions workflow (`security-audit.yml`) runs `pip-audit`, `bandit`, `check --deploy --fail-level WARNING`, and `npm audit --audit-level=high` (`0` vulnerabilities).

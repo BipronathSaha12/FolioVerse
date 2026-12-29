@@ -6,19 +6,19 @@
 [![Redis](https://img.shields.io/badge/Redis-7.2_Lua_Engine-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![React Router](https://img.shields.io/badge/React_Router-v7-CA4245?style=for-the-badge&logo=react-router&logoColor=white)](https://reactrouter.com/)
-[![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Tests Passing](https://img.shields.io/badge/Tests-49%2F49%20Passing-success?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/BipronathSaha12/FolioVerse)
+[![Tests Passing](https://img.shields.io/badge/Tests-57%2F57%20Passing-success?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/BipronathSaha12/FolioVerse)
 [![Security Hardened](https://img.shields.io/badge/Security-4--Layer%20Hardened-blueviolet?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/BipronathSaha12/FolioVerse)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge&logo=apache)](https://opensource.org/licenses/Apache-2.0)
 
 A full-stack, enterprise-grade Book Store Management System and REST API. Built with **Django REST Framework (DRF)**, **PostgreSQL (Neon)**, **Redis**, **React 19**, **React Router v7**, and **Tailwind CSS v4**, featuring:
-- **Read/Write Splitting & Redis Inventory Lua Engine**: Horizontal scale with database routing and atomic flash-sale stock reservation for 100k+ concurrent active shoppers.
-- **First-Class User Roles & RBAC**: Database-authoritative role enums (`ADMIN`, `SELLER`, `BUYER`) eliminating client-side guessing.
-- **Deep Linking with React Router v7**: Direct browser paths (`/books/:id`, `/cart`, `/checkout`) supporting bookmarks, native history, and SEO indexing.
-- **4-Layer Defense-in-Depth Security**: Composite IP+Username rate throttling, zero-trust object permissions, Stored XSS sanitization, CSP, and HSTS headers.
+- **Read/Write Splitting & Concurrency-Safe Inventory**: `PrimaryReplicaRouter` routes catalog reads (`Book`) to read replicas while keeping auth tokens and checkout transactions on primary; Redis Lua atomic reservations paired with PostgreSQL `select_for_update()` prevent overselling.
+- **First-Class User Roles & RBAC**: Database-authoritative role enums (`ADMIN`, `SELLER`, `BUYER`) enforced across book creation, order fulfillment, and payment moderation.
+- **Deep Linking & Performance Optimization**: Direct URL paths (`/books/:id`, `/cart`, `/checkout`, `/dashboard/*`), `React.lazy()` code splitting, `3.1 KB` WebP logo asset, PostgreSQL `pg_trgm` GIN + `Order` composite indexes, and cached `taxonomy()`.
+- **4-Layer Defense-in-Depth Security**: Expiring Token Authentication (`AUTH_TOKEN_TTL_DAYS`), composite IP+Username rate throttling, HMAC-signed `payment_token` checkout sessions, XSS tag stripping, strict CORS, CSP (`script-src 'self'`), and HSTS.
 - **Unified Dashboards & Fulfillment**: Dedicated portals for Store Administrators, Book Sellers, and Buyers with real-time order tracking, payment verification, and line item moderation.
-- **Interactive MFS Payment Gateway**: Simulated carrier bKash, Nagad, and Rocket checkouts with dynamic QR code scanning, 6-digit SMS OTP verification, and 5-digit encrypted PIN settlement.
+- **Manual Send Money MFS Checkout (`01305491964`)**: Supports **bKash**, **Nagad**, **Rocket**, and **Cash on Delivery (COD)** with buyer `TrxID` submission, duplicate `TrxID` prevention, and Admin verification approval/rejection (restoring stock on cancel or rejection).
 
 ---
 
@@ -38,7 +38,7 @@ A full-stack, enterprise-grade Book Store Management System and REST API. Built 
 - [Architecture & Directory Structure](#-architecture--directory-structure)
 - [Local Setup & Running the Project](#-local-setup--running-the-project)
 - [API Endpoints Reference](#-api-endpoints-reference)
-- [Automated Testing & Security Suite (49 Tests)](#-automated-testing--security-suite-49-tests)
+- [Automated Testing & Security Suite (57 Tests)](#-automated-testing--security-suite-57-tests)
 - [Production Deployment Guide (Neon + Render + Vercel)](#-production-deployment-guide-neon--render--vercel)
 - [Demo Credentials](#-demo-credentials)
 - [Documentation Directory](#-documentation-directory)
@@ -57,15 +57,15 @@ A full-stack, enterprise-grade Book Store Management System and REST API. Built 
 ## 🏗️ Enterprise Architecture & Concurrency
 
 ### 1. Read/Write Database Splitting
-FolioVerse deploys a database router (`PrimaryReplicaRouter` in `backend/folioverse_api/db_router.py`) to decouple write operations from heavy catalog browsing:
-- **`default` (Write Master)**: Handles all transactions, data mutations, order persistence, and row-level locks (`select_for_update`).
-- **`read_replica` (Read Replicas)**: Serves catalog browsing, genre taxonomy, and search queries, unlocking horizontal scaling.
+FolioVerse deploys a database router (`PrimaryReplicaRouter` in `backend/folioverse_api/db_router.py`) to decouple heavy catalog reads from transactional consistency:
+- **`default` (Write Master)**: Handles all writes, migrations, `select_for_update()` locks, authentication tokens (`authtoken`), profiles (`accounts`), `Order`, `OrderItem`, and `PaymentTransaction` reads for strict read-your-own-writes consistency.
+- **`replica` (Read Replica)**: Serves read-only `Book` catalog browsing and search (backed by PostgreSQL `pg_trgm` GIN indexes), unlocking horizontal read scaling.
 
-### 2. Redis Inventory Lua Engine (Flash-Sale Safe)
-During flash sales on popular books, standard database transactions can suffer from lock contention. FolioVerse implements an atomic Redis Lua engine (`backend/books/redis_inventory.py`):
-1. **Sub-Millisecond Reservation**: The Lua script atomically inspects and decrements stock in Redis memory.
-2. **PostgreSQL Persistence**: The order and database stock updates are written inside an atomic transaction.
-3. **Compensating Rollback**: If PostgreSQL persistence fails or times out, the engine automatically rolls back the reserved Redis stock, ensuring zero stock leakage.
+### 2. Redis Inventory Lua Engine & Row-Lock Consistency
+During flash sales, standard uncached database updates suffer from lock contention. FolioVerse uses a two-phase inventory engine (`backend/books/redis_inventory.py` + `books/views.py`):
+1. **Pooled Redis Lua Reservation**: Executes an atomic Lua decrement without per-call `PING` round-trips, or falls back to thread-locked cache in offline environments.
+2. **PostgreSQL Row-Level Guard**: Inside `transaction.atomic()`, `Book.objects.select_for_update()` locks book rows in sorted ID order to eliminate deadlocks and prevent out-of-order DB/Redis overwrites.
+3. **Compensating Rollback & Stale Order TTL**: Failed persistence or cancelled sessions roll back stock immediately, and Celery (`expire_stale_unpaid_mfs_orders`) automatically expires abandoned unpaid MFS orders after 20 minutes.
 
 ### 3. First-Class User Roles (RBAC)
 User permissions are strictly enforced through a database-backed enum on `UserProfile` (`accounts.models.py`):
@@ -91,9 +91,9 @@ Upgraded from monolithic modal state to first-class URL routing:
 FolioVerse has undergone comprehensive 4-layer application security engineering:
 
 ### Layer 1: Network, Transport & Edge Configuration
-- **CORS Hardening**: Strict origins configured via `CORS_ALLOWED_ORIGINS` (no wildcards with credentials).
+- **CORS Hardening**: Strict explicit origins via `CORS_ALLOWED_ORIGINS` (no broad `*.vercel.app` / `*.onrender.com` wildcard regexes with credentials).
 - **HTTP Security Headers**: Enforced via `SecurityHeadersMiddleware`:
-  - `Content-Security-Policy`: Baseline `default-src 'self'`.
+  - `Content-Security-Policy`: `default-src 'self'`, `script-src 'self'` (no `'unsafe-inline'` scripts).
   - `X-Content-Type-Options: nosniff`: Neutralizes MIME-type sniffing.
   - `X-Frame-Options: DENY`: Prevents UI redressing and clickjacking.
   - `Referrer-Policy: strict-origin-when-cross-origin`: Minimizes referrer leakage.
@@ -103,27 +103,27 @@ FolioVerse has undergone comprehensive 4-layer application security engineering:
 ### Layer 2: API Gateway & Authentication Hardening
 - **Composite Rate Throttling**:
   - `LoginCompositeRateThrottle`: Combines Client IP + Username/Email (`f"{ip}:{username}"`) with a strict burst rate of `5/minute` to stop brute-force attacks.
-  - `AuthAnonRateThrottle`: Limits registration bursts to `10/minute`.
-- **Token Rotation & Session Termination**:
-  - Automatically rotates authentication tokens on every login (older tokens are destroyed).
-  - On `/api/logout/`, deletes active tokens and flushes server session states.
+  - `AuthAnonRateThrottle` & `CheckoutAnonRateThrottle`: Limit registration and anonymous checkout bursts to `10/minute`.
+- **Expiring Token Authentication & Rotation**:
+  - `ExpiringTokenAuthentication` enforces a configurable server-side TTL (`AUTH_TOKEN_TTL_DAYS = 7` default), rotates tokens on every login, and revokes/flushes sessions on `/api/logout/`.
 
 ### Layer 3: Business Logic & Zero-Trust Access Control
-- **Eliminating IDOR**:
-  - `IsOwnerOrReadOnly` ensures users can NEVER modify or delete books listed by another seller (`HTTP 403 Forbidden`).
-  - `IsOrderParticipantOrAdmin` scopes order querysets strictly to the authenticated buyer or item seller.
+- **Role Enforcement & Eliminating IDOR**:
+  - `IsOwnerOrReadOnly` restricts `POST`/`PUT`/`PATCH`/`DELETE` on `/api/books/` exclusively to authenticated `seller` or `admin` roles (`buyer` accounts receive `403 Forbidden`), and enforces object ownership.
+  - `IsOrderParticipantOrAdmin` scopes order querysets strictly to `user=request.user` or `items__book__seller=request.user` (no unverified email spoofing).
+  - Gateway payment initiation, proof submission, and cancellation require an HMAC-signed `payment_token` or authenticated order ownership.
   - `IsContactManagerOrSubmitOnly` restricts contact message reading to store administrators.
-- **Input Sanitization & Mass Assignment**:
-  - Locked down `read_only_fields` on `BookSerializer` (`seller`, `seller_username`, `status`, `id`) and `UserSerializer` (`is_staff`, `is_superuser`).
-  - Sanitized rich-text fields with `django.utils.html.escape()` to prevent Stored XSS.
+- **Input Sanitization, Mass Assignment & State Guards**:
+  - Locked down `read_only_fields` on `BookSerializer` and `UserSerializer`; `sanitize_text()` strips HTML/script tags and `<`/`>` brackets without corrupting punctuation.
+  - `OrderViewSet.update_status()` blocks reactivating cancelled orders or downgrading paid orders, and reserves MFS payment approval strictly for Store Administrators.
 
 ### Layer 4: Secrets, Data & CI/CD Pipeline
-- **Production Secret Validation**: Requires `SECRET_KEY` via environment variable when `DEBUG=False`.
+- **Production Secret Validation**: Requires `SECRET_KEY` via environment variable when `DEBUG=False`, and logs a security warning if `REDIS_URL` is absent in production.
 - **Automated CI/CD Workflow (`.github/workflows/security-audit.yml`)**:
   - Runs `pip-audit -r backend/requirements.txt` for Python CVE scanning.
   - Runs `bandit -r backend/` for Static Application Security Testing (SAST).
-  - Runs `python manage.py check --deploy` for production configuration checks.
-  - Runs `npm audit --audit-level=high` for frontend dependency supply-chain security.
+  - Runs `python manage.py check --deploy --fail-level WARNING` for production configuration checks.
+  - Runs `npm audit --audit-level=high` (`0` vulnerabilities) for frontend dependency supply-chain security.
 
 ---
 
@@ -148,12 +148,11 @@ FolioVerse has undergone comprehensive 4-layer application security engineering:
 - Atomic Instant Buy (`/api/books/<id>/buy/`) and Cart Checkout (`/api/orders/`) persisting orders and order items in PostgreSQL.
 - Buyer purchase history with tracking states.
 
-### 4. Interactive MFS Payment Gateway
-- Supports **bKash**, **Nagad**, and **Rocket**.
-- Dynamic QR code generation with simulation of smartphone scanning.
-- 6-digit carrier SMS OTP dispatch with auto-fill simulation.
-- 5-digit encrypted PIN verification with masked PIN pad.
-- Atomic settlement transitioning orders to `paid` with verified transaction IDs.
+### 4. Manual Send Money MFS Checkout (`01305491964`)
+- Supports **bKash**, **Nagad**, **Rocket**, and **Cash on Delivery (COD)**.
+- Displays the official Send Money number (`01305491964`) with 1-click copy.
+- Buyer submits their 11-digit sender mobile number and MFS **Transaction ID (`TrxID`)** into a signed `payment_token`-authorized session.
+- Orders remain in `pending` payment status until Store Admin verifies the `TrxID` in the **Send Money Verification Queue** and clicks **Approve Payment** (or **Reject & Restore Stock**, which also restores stock automatically when cancelled).
 
 ---
 
@@ -188,16 +187,18 @@ FolioVerse/
 │   │   ├── middleware.py                           # SecurityHeadersMiddleware (CSP, HSTS)
 │   │   └── urls.py                                 # Main API routes
 │   ├── accounts/                                   # Authentication & User Management App
+│   │   ├── authentication.py                       # ExpiringTokenAuthentication (7-day TTL)
 │   │   ├── models.py                               # UserProfile with Role enum (admin, seller, buyer)
 │   │   ├── serializers.py / views.py / urls.py
-│   │   └── throttles.py                            # Composite IP+Username rate throttles
+│   │   └── throttles.py                            # Composite IP+Username & checkout burst throttles
 │   └── books/                                      # Books, Orders & Payments App
-│       ├── models.py                               # Book, Order, OrderItem, PaymentTransaction
-│       ├── payment_gateway.py                      # MFS Payment Gateway simulator
-│       ├── redis_inventory.py                      # Redis Lua stock reservation & rollback
+│       ├── models.py                               # Book, Order, OrderItem, ContactInquiry, PaymentTransaction
+│       ├── payment_gateway.py                      # Manual Send Money MFS Gateway (01305491964)
+│       ├── redis_inventory.py                      # Redis Lua stock reservation & rollback compensator
+│       ├── tasks.py                                # Celery periodic expiration of unpaid MFS orders
 │       ├── permissions.py / serializers.py / views.py
-│       ├── test_security.py                        # 14-test Security Hardening test suite
-│       ├── tests.py                                # Core bookstore test suite (31 tests)
+│       ├── test_security.py                        # Security Hardening test suite
+│       ├── tests.py                                # Core bookstore, concurrency, and MFS verification tests
 │       └── management/commands/
 │           ├── seed_bookstore.py                   # 2,000-book catalog seeder
 │           └── create_demo_accounts.py             # Provisions demo accounts & sample orders
@@ -208,15 +209,19 @@ FolioVerse/
     ├── vercel.json                                 # Vercel SPA routing rewrites
     ├── vite.config.js                              # Vite build configuration
     └── src/
-        ├── App.jsx                                 # React Router v7 route declarations
-        ├── services/api.js                         # Centralized Axios client
-        ├── context/                                # Auth and Cart state contexts
+        ├── App.jsx                                 # React Router v7 lazy-loaded routes & modals
+        ├── assets/projects/folioverse_logo.webp    # Optimized 3.1 KB WebP brand logo
+        ├── services/api.js                         # Centralized Axios client (15s timeout)
+        ├── context/                                # Auth and memoized Cart state contexts
         ├── pages/                                  # Deep-linked page components
         │   ├── HomePage.jsx                        # Main catalog view
         │   ├── BookDetailPage.jsx                  # /books/:id route
         │   ├── CartPage.jsx                        # /cart route
-        │   └── CheckoutPage.jsx                    # /checkout route
-        └── components/                             # UI components (Navbar, Cart, Modals, Portals)
+        │   ├── CheckoutPage.jsx                    # /checkout route
+        │   ├── BuyerDashboardPage.jsx              # /dashboard/buyer route
+        │   ├── SellerDashboardPage.jsx             # /dashboard/seller route
+        │   └── AdminDashboardPage.jsx              # /dashboard/admin route
+        └── components/                             # UI components (Navbar, CartDrawer, MfsGatewayModal, Portals)
 ```
 
 ---
@@ -282,31 +287,31 @@ Frontend accessible at: `http://localhost:5173/`
 | `GET` | `/api/user/` | Retrieve authenticated user profile | Authenticated (`IsAuthenticated`) |
 | `POST` | `/api/logout/` | Revoke token and terminate session | Authenticated (`IsAuthenticated`) |
 | `GET` | `/api/books/` | List books (paginated 10/page) | Public (`AllowAny`) |
-| `POST` | `/api/books/` | List a new book for sale | Authenticated Seller (`IsAuthenticated`) |
+| `POST` | `/api/books/` | List a new book for sale | Authenticated Seller or Admin (`IsOwnerOrReadOnly`) |
 | `GET` | `/api/books/<id>/` | Retrieve book detail by ID | Public (`AllowAny`) |
 | `PUT` | `/api/books/<id>/` | Full update of book details | Book Owner or Admin (`IsOwnerOrReadOnly`) |
 | `PATCH` | `/api/books/<id>/` | Partial update of book details | Book Owner or Admin (`IsOwnerOrReadOnly`) |
 | `DELETE` | `/api/books/<id>/` | Delist/delete book | Book Owner or Admin (`IsOwnerOrReadOnly`) |
-| `POST` | `/api/books/<id>/buy/` | Atomic buy & order generation | Public / Buyer (`AllowAny`) |
-| `GET` | `/api/books/taxonomy/` | Category & subcategory breakdown | Public (`AllowAny`) |
-| `GET` | `/api/orders/` | List orders (strictly user-scoped) | Authenticated (`IsOrderParticipantOrAdmin`) |
-| `POST` | `/api/orders/` | Place cart order with atomic lock | Public / Buyer (`AllowAny`) |
-| `GET` | `/api/orders/<id>/` | Retrieve order details & items | Order Owner or Admin (`IsOrderParticipantOrAdmin`) |
-| `POST` | `/api/orders/<id>/update-status/` | Advance fulfillment status | Order Seller or Admin (`IsAuthenticated`) |
+| `POST` | `/api/books/<id>/buy/` | Atomic buy & order generation | Public / Buyer (`CheckoutAnonRateThrottle: 10/min`) |
+| `GET` | `/api/books/taxonomy/` | Cached category & subcategory counts | Public (`AllowAny`, auto-invalidated) |
+| `GET` | `/api/orders/` | List orders (indexed buyer/seller scope) | Authenticated (`IsOrderParticipantOrAdmin`) |
+| `POST` | `/api/orders/` | Place cart order with atomic lock | Public / Buyer (`CheckoutAnonRateThrottle: 10/min`) |
+| `GET` | `/api/orders/<id>/` | Retrieve order details & items | Order Owner, Seller, or Admin (`IsOrderParticipantOrAdmin`) |
+| `POST` | `/api/orders/<id>/update-status/` | Advance fulfillment / Admin MFS approval | Order Seller or Admin (MFS `paid`: Admin Only) |
 | `GET` | `/api/orders/buyer-summary/` | Buyer purchase analytics & metrics | Order Owner or Admin (`IsAuthenticated`) |
 | `GET` | `/api/orders/seller-summary/` | Seller dashboard analytics & items | Authenticated Seller (`IsAuthenticated`) |
-| `GET` | `/api/orders/admin-summary/` | Executive storewide analytics | Store Admin Only (`IsAdminUser`) |
-| `POST` | `/api/orders/process-payment/` | Direct automated payment clearance | Public / Session (`AllowAny`) |
-| `POST` | `/api/orders/gateway-initiate/` | Initiate MFS Payment Session | Public / Session (`AllowAny`) |
-| `POST` | `/api/orders/gateway-send-otp/` | Dispatch simulated SMS OTP | Public / Session (`AllowAny`) |
-| `POST` | `/api/orders/gateway-verify-otp/` | Verify 6-digit SMS OTP | Public / Session (`AllowAny`) |
-| `POST` | `/api/orders/gateway-confirm-pin/` | Verify PIN & settle payment | Public / Session (`AllowAny`) |
+| `GET` | `/api/orders/admin-summary/` | Executive storewide analytics & TrxID queue | Store Admin Only (`IsAdminUser`) |
+| `GET` | `/api/orders/pending-count/` | Lightweight pending MFS verification count | Store Admin Only (`IsAdminUser`) |
+| `POST` | `/api/orders/process-payment/` | Authenticated manual MFS proof submission | Order Owner or Admin (`IsAuthenticated`) |
+| `POST` | `/api/orders/gateway-initiate/` | Initiate signed MFS Send Money session | Signed `payment_token` or Owner/Admin |
+| `POST` | `/api/orders/gateway-submit-payment/` | Submit sender mobile + `TrxID` for approval | Signed `payment_token` or Owner/Admin |
+| `POST` | `/api/orders/gateway-cancel/` | Cancel session & restore book stock | Signed `payment_token` or Owner/Admin |
 | `POST` | `/api/contact/` | Submit visitor contact message | Public (`AllowAny`) |
 | `GET` | `/api/contact/` | Review contact inquiries | Store Admin Only (`IsAdminUser`) |
 
 ---
 
-## 🧪 Automated Testing & Security Suite (49 Tests)
+## 🧪 Automated Testing & Security Suite (57 Tests)
 
 Execute the complete automated test suite:
 
@@ -316,11 +321,11 @@ python manage.py test books accounts
 ```
 
 ```text
-Ran 49 tests in 220.14s
+Ran 57 tests in 120.345s
 
 OK
 Destroying test database for alias 'default'...
-Found 49 test(s).
+Found 57 test(s).
 System check identified no issues (0 silenced).
 ```
 
@@ -331,17 +336,14 @@ System check identified no issues (0 silenced).
   - Verifies token rotation on login and token revocation on logout.
   - Verifies User B cannot inspect or modify User A's order (`HTTP 404/403`).
   - Verifies anonymous users cannot list customer contact messages.
-  - Verifies Stored XSS input sanitization.
-  - Verifies CSP, HSTS, and frame protection security headers.
-- **`books.tests` (31 Tests)**:
+  - Verifies Stored XSS input sanitization and CSP/HSTS security headers.
+- **`books.tests` (38 Tests)**:
   - Verifies unauthenticated book browsing, search, author filter, literature filter, price ordering, and pagination.
-  - Verifies atomic inventory decrement via Redis Lua scripting and DB persistence.
-  - Verifies multi-item cart checkout rollback compensation when inventory is insufficient.
-  - Verifies instant `/buy/` endpoint creates `Order` and `OrderItem` records in PostgreSQL.
-  - Verifies `/api/orders/admin-summary/` aggregates gross volume, cleared revenue, and order counts.
-  - Verifies `/api/orders/seller-summary/` provides incoming orders, customer details, and book covers.
-- **`accounts.tests` (4 Tests)**:
-  - Verifies user registration, duplicate username rejection, login authentication, and invalid credential handling.
+  - Verifies Seller-only book creation (`403 Forbidden` for buyers), atomic inventory decrement via Redis Lua + `select_for_update()`, and cart rollback compensation.
+  - Verifies signed `payment_token` gateway enforcement, `PENDING_VERIFICATION` double-submit lock, duplicate `TrxID` rejection, stock restoration on cancel/reject, and stale MFS order expiration (`expire_stale_unpaid_mfs_orders`).
+  - Verifies `PrimaryReplicaRouter` (`Book` on `replica`, auth/orders on `default`), cached `taxonomy()` invalidation, `/api/orders/pending-count/`, and order state guards.
+- **`accounts.tests` (5 Tests)**:
+  - Verifies registration (`min_length=8`), duplicate username rejection, login authentication, explicit RBAC roles, and expired token rejection (`401`).
 
 ---
 

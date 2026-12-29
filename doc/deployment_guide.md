@@ -64,12 +64,13 @@ For atomic flash-sale stock reservation via Lua scripts:
    | `DEBUG` | `False` | Disables debug mode in production |
    | `SECRET_KEY` | *(Generate a 64-character secret key)* | Mandatory when `DEBUG=False` |
    | `ALLOWED_HOSTS` | `.onrender.com,localhost,127.0.0.1` | Constrains host header attacks |
-   | `CORS_ALLOWED_ORIGINS` | `https://your-frontend.vercel.app,http://localhost:5173` | Strict trusted origins |
+   | `CORS_ALLOWED_ORIGINS` | `https://your-frontend.vercel.app,http://localhost:5173` | Strict trusted origins (wildcard regexes disabled) |
    | `SECURE_SSL_REDIRECT` | `True` | Forces HTTPS redirection |
    | `SECURE_HSTS_SECONDS` | `31536000` | 1-year HSTS header enforcement |
+   | `AUTH_TOKEN_TTL_DAYS` | `7` | Server-side DRF token expiration in days |
    | `DATABASE_URL` | *(Paste your Neon pooled connection string)* | Primary write database |
-   | `REPLICA_DATABASE_URL` | *(Optional read replica connection string)* | Enables read/write splitting |
-   | `REDIS_URL` | *(Paste your Redis connection URL)* | Flash-sale stock reservation engine |
+   | `DATABASE_REPLICA_URL` | *(Optional read replica connection string)* | Enables read/write splitting for `Book` catalog reads |
+   | `REDIS_URL` | *(Paste your Redis connection URL)* | Required in production for shared rate limits & Lua inventory locks |
 
 4. **Deploy**:
    - Click **Create Web Service**.
@@ -116,5 +117,5 @@ This provisions:
 2. [ ] Test deep linking: navigate directly to `/books/1`, `/cart`, and `/checkout`.
 3. [ ] Test 1-click login for `admin`, `seller_demo`, and `buyer_demo`.
 4. [ ] In Seller Portal, confirm incoming orders display customer contact, payment status, and fulfillment buttons.
-5. [ ] In Store Admin Dashboard, confirm executive sales volume and live order moderation buttons work.
-6. [ ] Complete a test checkout with MFS (bKash/Nagad/Rocket) and verify TrxID is generated and marked PAID.
+5. [ ] In Store Admin Dashboard, confirm executive sales volume, **Send Money Verification Queue**, and order moderation buttons work.
+6. [ ] Complete a test checkout with MFS (bKash/Nagad/Rocket) by submitting a `TrxID` against `01305491964`, then approve it as Admin (`paid` & `processing`), or cancel/reject to confirm stock restoration.

@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-The **FolioVerse Seller Operations & Fulfillment Portal** is a dedicated dashboard designed for verified merchants to observe incoming customer orders, verify customer contact and delivery credentials, monitor digital payment clearance (bKash, Nagad, Rocket, Card, COD), approve orders through fulfillment stages, and actively moderate book catalog inventory and pricing.
+The **FolioVerse Seller Operations & Fulfillment Portal** is a dedicated dashboard designed for verified merchants to observe incoming customer orders, verify customer contact and delivery credentials, monitor digital payment clearance (bKash, Nagad, Rocket, COD), approve orders through fulfillment stages, and actively moderate book catalog inventory and pricing. Note: only Store Administrators can mark manual bKash/Nagad/Rocket `TrxID` payments as `paid` (Separation of Duties).
 
 In compliance with clean role-based architecture:
 - **No Buyer Dashboard Redirection**: Sellers log directly into the merchant interface without being redirected to buyer-specific views.
@@ -67,9 +67,8 @@ For each incoming order, the seller has full visibility into:
    - Unit price and quantity ordered.
    - Line subtotal.
 5. **Payment Method & Clearance Status**:
-   - **bKash Paid**: Paid via bKash mobile financial service with verified Transaction ID.
-   - **Nagad Paid**: Paid via Nagad digital wallet with verified Transaction ID.
-   - **Rocket Paid**: Paid via Dutch-Bangla Rocket with verified Transaction ID.
+   - **bKash / Nagad / Rocket Paid**: Verified and approved by Store Admin (`01305491964` Send Money `TrxID` confirmed).
+   - **bKash / Nagad / Rocket Pending**: Submitted `TrxID` awaiting Admin verification (or awaiting payment proof).
    - **Cash on Delivery (Pending)**: Doorstep cash handover required upon parcel delivery.
 
 ---

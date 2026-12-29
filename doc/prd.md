@@ -82,7 +82,7 @@ The catalog must strictly categorize every book into one of 5 main genres with d
   - Full modal inspecting condition, language, published date, author, stock status, and ISBN-13.
 
 ### 4.3 Navigation & Client-Side UI
-- **Branded Navbar:** Includes official logo (`src/assets/projects/folioverse_logo.jpg`), live inventory beacon, genre dropdown, dedicated **Literature Submenu** (with Bengali & English literature sub-items), icon-only theme switcher (toggle between Bright and Purple mode without text), authenticated dashboard button (visible strictly after login or sign up), and mobile hamburger drawer.
+- **Branded Navbar:** Includes optimized `3.1 KB` WebP logo (`src/assets/projects/folioverse_logo.webp`), live inventory beacon, genre dropdown, dedicated **Literature Submenu** (with Bengali & English literature sub-items), icon-only theme switcher, authenticated role-specific dashboard button (Admin, Seller, or Buyer), and mobile hamburger drawer.
 - **Theme Switcher:** Default theme is Bright (light mode), toggling to luxury Purple theme with a sleek, icon-only toggle across all client and admin views.
 - **Mobile Responsive Drawer:** Slide-over navigation drawer locking body scroll, providing theme toggle, category filters, and quick CTAs.
 - **Client-Side Footer:** Displays brand identity, literature categories, and direct contact communication channels (Phone: `+8801559503222`, Email: `contact@folioverse.com`). **No raw developer API endpoints are exposed in the client-side footer.**
@@ -107,4 +107,4 @@ The catalog must strictly categorize every book into one of 5 main genres with d
 - **Performance:** Sub-15ms response times for paginated book queries via composite database indexes.
 - **Scalability:** Easily handle catalog expansions up to 100,000 books without schema alteration.
 - **Mobile Responsiveness:** Flawless rendering on viewports ranging from 320px to 2560px without horizontal overflow.
-- **Security:** Token-based authentication, non-negative database check constraints, automated rate throttling (20 rpm anon / 50 rpm auth), and parameterized queries via Django ORM.
+- **Security:** Expiring Token authentication (`AUTH_TOKEN_TTL_DAYS`), `book_price_min_180` (`>= ৳180` BDT) and `book_stock_non_negative` PostgreSQL check constraints, automated rate throttling (`30/min` anon, `60/min` auth, `10/min` register/checkout, `5/min` login), and parameterized queries via Django ORM.

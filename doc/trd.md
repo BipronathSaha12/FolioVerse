@@ -173,7 +173,7 @@ This document defines the interface specifications, data contracts, pagination s
   ```
 
 #### `POST /books/`
-- **Access:** Authenticated (Token required)
+- **Access:** Authenticated Seller or Store Administrator (`IsOwnerOrReadOnly` enforces `seller`/`admin` role; buyers receive `HTTP 403 Forbidden`)
 - **Description:** List a new book for sale. Automatically binds `seller` to authenticated user.
 - **Request Body:**
   ```json
@@ -198,8 +198,8 @@ This document defines the interface specifications, data contracts, pagination s
 ## 3. Data Integrity & Validation Rules
 
 1. **Price Validation:**
-   - Evaluated at DRF serializer: `validate_price()` rejects negative floats.
-   - Enforced at PostgreSQL level: `CONSTRAINT book_price_non_negative CHECK (price >= 0)`.
+   - Evaluated at DRF serializer: `validate_price()` enforces `price >= 180` BDT.
+   - Enforced at PostgreSQL level: `CONSTRAINT book_price_min_180 CHECK (price >= 180)`.
 2. **Stock Validation:**
    - Serializer rejects `stock < 0`.
    - PostgreSQL constraint: `CONSTRAINT book_stock_non_negative CHECK (stock >= 0)`.

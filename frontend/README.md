@@ -2,21 +2,21 @@
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![React Router](https://img.shields.io/badge/React_Router-v7-CA4245?style=for-the-badge&logo=react-router&logoColor=white)](https://reactrouter.com/)
-[![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 
-The official frontend web application for **FolioVerse**, an enterprise-grade book store marketplace. Built with **React 19**, **React Router v7**, and **Tailwind CSS v4**, featuring real URL deep linking, role-based dashboards, a shopping cart drawer, and an interactive Mobile Financial Service (MFS) payment gateway simulator.
+The official frontend web application for **FolioVerse**, an enterprise-grade book store marketplace. Built with **React 19**, **React Router v7**, and **Tailwind CSS v4**, featuring real URL deep linking, route/modal `React.lazy()` code splitting, role-based dashboards, a persistent shopping cart drawer, and an Admin-verified Mobile Financial Service (MFS) Send Money checkout workflow (`01305491964`).
 
 ---
 
 ## 🌟 Key Features
 
-- **React Router v7 Deep Linking**: Real browser paths (`/books/:id`, `/cart`, `/checkout`) support direct bookmarks, native history navigation, and SEO search indexing.
+- **React Router v7 Deep Linking & Code Splitting**: Real browser paths (`/books/:id`, `/cart`, `/checkout`, `/dashboard/buyer`, `/dashboard/seller`, `/dashboard/admin`) lazy-loaded via `React.lazy()` + `<Suspense>` for fast initial delivery (`~413 kB` main bundle and `3.1 KB` WebP logo).
 - **First-Class RBAC Portals**:
-  - **Store Admin Dashboard**: Live sales volume, cleared payments, user demographics, payment gateway breakdown (bKash, Nagad, Rocket, COD), and administrative order moderation.
+  - **Store Admin Dashboard**: Live sales volume, cleared payments, user demographics, payment gateway breakdown (bKash, Nagad, Rocket, COD), lightweight `pending-count` navbar polling, and Send Money `TrxID` approval/rejection.
   - **Seller Portal**: Incoming orders with buyer contact credentials, delivery addresses, payment clearance status, and order fulfillment actions (`processing` $\rightarrow$ `shipped` $\rightarrow$ `delivered`).
   - **Buyer Dashboard**: Purchase history, delivery status tracking, and genre distribution analytics.
-- **Interactive MFS Payment Gateway**: Simulated carrier bKash, Nagad, and Rocket checkouts with dynamic QR code scanning, 6-digit SMS OTP verification, and 5-digit encrypted PIN settlement.
+- **MFS Send Money Checkout (`01305491964`)**: Supports bKash, Nagad, Rocket, and COD with signed `payment_token` authorization, sender mobile + `TrxID` submission for Admin review, and automatic stock restoration upon cancellation.
 - **Decongested Responsive Design**: Glassmorphism UI tokens, fluid portrait book cards (3:4 aspect ratio), and role-aware mobile navigation drawers.
 
 ---
@@ -25,17 +25,20 @@ The official frontend web application for **FolioVerse**, an enterprise-grade bo
 
 ```text
 frontend/src/
-├── assets/                   # Static branding & logo assets
-├── components/               # Reusable UI components (Navbar, Modals, BookCards, Drawers)
-├── context/                  # AuthContext and CartContext state providers
-├── pages/                    # React Router v7 page views
+├── assets/projects/          # Optimized WebP brand logo (folioverse_logo.webp)
+├── components/               # Reusable UI components (Navbar, CartDrawer, MfsGatewayModal, Portals)
+├── context/                  # AuthContext and memoized CartContext state providers
+├── pages/                    # React Router v7 lazy-loaded page views
 │   ├── HomePage.jsx          # Catalog browsing & hero showcase
 │   ├── BookDetailPage.jsx    # Deep-linked book detail page (/books/:id)
 │   ├── CartPage.jsx          # Full-page shopping cart (/cart)
-│   └── CheckoutPage.jsx      # Multi-step checkout flow (/checkout)
+│   ├── CheckoutPage.jsx      # Multi-step checkout flow (/checkout)
+│   ├── BuyerDashboardPage.jsx
+│   ├── SellerDashboardPage.jsx
+│   └── AdminDashboardPage.jsx
 ├── services/
-│   └── api.js                # Centralized Axios client with automatic token injection
-├── App.jsx                   # Main routing definition
+│   └── api.js                # Centralized Axios client (15s timeout & token injection)
+├── App.jsx                   # Main routing & lazy modal orchestrator
 ├── index.css                 # Tailwind CSS tokens & glassmorphism utilities
 └── main.jsx                  # Application entry point
 ```
