@@ -26,7 +26,7 @@ To access the Seller Portal during testing and evaluation:
 - **Role:** `Book Seller` (`seller`)
 
 ### Access Procedure
-1. Navigate to the FolioVerse storefront (`https://folioverse.vercel.app/` or `http://localhost:5173/`).
+1. Navigate to the FolioVerse storefront (`https://folio-verse-three.vercel.app/` or `http://localhost:5173/`).
 2. Click **Login** in the top navigation bar.
 3. Click the **"1-Click Seller Login"** button (or enter `seller_demo` / `seller12345`).
 4. Once authenticated, the navigation bar displays the amber **Seller** badge with a store icon and a prominent **"Seller Portal"** button.

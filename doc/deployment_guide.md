@@ -64,7 +64,7 @@ For atomic flash-sale stock reservation via Lua scripts:
    | `DEBUG` | `False` | Disables debug mode in production |
    | `SECRET_KEY` | *(Generate a 64-character secret key)* | Mandatory when `DEBUG=False` |
    | `ALLOWED_HOSTS` | `.onrender.com,localhost,127.0.0.1` | Constrains host header attacks |
-   | `CORS_ALLOWED_ORIGINS` | `https://your-frontend.vercel.app,http://localhost:5173` | Strict trusted origins (wildcard regexes disabled) |
+   | `CORS_ALLOWED_ORIGINS` | `https://folio-verse-three.vercel.app,http://localhost:5173` | Strict trusted origins (wildcard regexes disabled) |
    | `SECURE_SSL_REDIRECT` | `True` | Forces HTTPS redirection |
    | `SECURE_HSTS_SECONDS` | `31536000` | 1-year HSTS header enforcement |
    | `AUTH_TOKEN_TTL_DAYS` | `7` | Server-side DRF token expiration in days |
@@ -113,7 +113,7 @@ This provisions:
 
 ## 🔒 Step 6: Post-Deployment Verification Checklist
 
-1. [ ] Check frontend loads at `https://folioverse.vercel.app/`.
+1. [ ] Check frontend loads at `https://folio-verse-three.vercel.app/`.
 2. [ ] Test deep linking: navigate directly to `/books/1`, `/cart`, and `/checkout`.
 3. [ ] Test 1-click login for `admin`, `seller_demo`, and `buyer_demo`.
 4. [ ] In Seller Portal, confirm incoming orders display customer contact, payment status, and fulfillment buttons.
