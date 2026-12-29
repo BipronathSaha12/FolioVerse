@@ -298,7 +298,9 @@ function FolioVerseContent() {
       } else {
         setApiConnected(false);
         addToast(
-          'Unable to communicate with Django REST Framework backend. Ensure the server is running on port 8000.',
+          import.meta.env.DEV
+            ? 'Unable to communicate with Django REST Framework backend. Ensure the server is running on port 8000.'
+            : 'Unable to reach the backend API. If the Render server is waking up from sleep, please wait a few seconds and click Refresh.',
           'error',
           'API Offline'
         );

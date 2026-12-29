@@ -273,7 +273,9 @@ elif DEBUG:
         'http://127.0.0.1:3000',
     ]
 else:
-    CORS_ALLOWED_ORIGINS = []
+    CORS_ALLOWED_ORIGINS = [
+        'https://folioverse.vercel.app',
+    ]
 
 # Explicit opt-in regex origins only via environment variable (no broad *.vercel.app / *.onrender.com wildcards)
 cors_regex_env = os.getenv('CORS_ALLOWED_ORIGIN_REGEXES', '').strip()
