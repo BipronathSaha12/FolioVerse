@@ -5,10 +5,12 @@ flash-sale stock decrements atomically in Redis, eliminating PostgreSQL row-leve
 lock contention (select_for_update bottlenecks).
 """
 import logging
+import threading
 from django.conf import settings
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
+_fallback_lock = threading.Lock()
 
 # Atomic Lua Script for Inventory Decrement:
 # - KEYS[1]: stock key (e.g., 'folioverse:stock:42')
@@ -159,24 +161,32 @@ class RedisInventoryManager:
     @classmethod
     def _decrement_fallback(cls, book_id, quantity, db_fallback_book=None):
         """
-        Atomic thread-safe fallback using Django cache / DB when Redis server is offline.
+        Thread-safe cache fallback when Redis server is offline.
+        Callers executing multi-worker database purchases also enforce row-level
+        locking via Book.objects.select_for_update() inside transaction.atomic().
         """
         from books.models import Book
-        try:
-            book = db_fallback_book or Book.objects.get(pk=book_id)
-        except Book.DoesNotExist:
-            return False, 0, f"Book #{book_id} not found."
 
         key = cls.get_stock_key(book_id)
-        cached_val = cache.get(key)
-        current_stock = int(cached_val) if cached_val is not None else book.stock
+        with _fallback_lock:
+            cached_val = cache.get(key)
+            if cached_val is None:
+                if db_fallback_book is not None:
+                    current_stock = db_fallback_book.stock
+                else:
+                    try:
+                        current_stock = Book.objects.get(pk=book_id).stock
+                    except Book.DoesNotExist:
+                        return False, 0, f"Book #{book_id} not found."
+            else:
+                current_stock = int(cached_val)
 
-        if current_stock < quantity:
-            return False, current_stock, f"Insufficient stock. Available: {current_stock}, requested: {quantity}."
+            if current_stock < quantity:
+                return False, current_stock, f"Insufficient stock. Available: {current_stock}, requested: {quantity}."
 
-        remaining = current_stock - quantity
-        cache.set(key, remaining, timeout=None)
-        return True, remaining, ""
+            remaining = current_stock - quantity
+            cache.set(key, remaining, timeout=None)
+            return True, remaining, ""
 
     @classmethod
     def rollback_stock(cls, book_id, quantity=1):
@@ -196,7 +206,8 @@ class RedisInventoryManager:
                 logger.error(f"Error rolling back Redis stock for book {book_id}: {e}")
 
         # Fallback cache restoration
-        val = cache.get(key)
-        if val is not None:
-            cache.set(key, int(val) + quantity, timeout=None)
+        with _fallback_lock:
+            val = cache.get(key)
+            if val is not None:
+                cache.set(key, int(val) + quantity, timeout=None)
 

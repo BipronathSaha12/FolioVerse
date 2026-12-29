@@ -377,7 +377,8 @@ class BookStoreAPITests(TestCase):
         res = self.client.post('/api/orders/', payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res.data['payment_method'], 'bkash')
-        self.assertEqual(res.data['transaction_id'], 'BKASH992837482')
+        # Client-supplied transaction_id at order creation must be ignored until gateway proof submission
+        self.assertEqual(res.data['transaction_id'], '')
         self.assertEqual(res.data['payment_status'], 'pending')
 
     def test_create_order_cart_cod(self):
@@ -478,11 +479,18 @@ class BookStoreAPITests(TestCase):
         # Read when replica is present in DATABASES
         import unittest.mock as mock
         from django.conf import settings
+        from rest_framework.authtoken.models import Token
+        from accounts.models import UserProfile
+        from books.models import PaymentTransaction
         with mock.patch.dict(settings.DATABASES, {'replica': {'ENGINE': 'django.db.backends.sqlite3'}}):
             self.assertEqual(router.db_for_read(Book), 'replica')
-            # Auth/sessions remain on default
+            # Auth, Token, Profiles, Orders, and Payments stay on primary default
             from django.contrib.auth.models import User
             self.assertEqual(router.db_for_read(User), 'default')
+            self.assertEqual(router.db_for_read(Token), 'default')
+            self.assertEqual(router.db_for_read(UserProfile), 'default')
+            self.assertEqual(router.db_for_read(Order), 'default')
+            self.assertEqual(router.db_for_read(PaymentTransaction), 'default')
 
     def test_redis_inventory_manager_operations(self):
         """
@@ -623,7 +631,7 @@ class BookStoreAPITests(TestCase):
         order_id = res.data["order"]["order_id"]
         order = Order.objects.get(id=order_id)
         self.assertEqual(order.payment_status, "pending")
-        self.assertEqual(order.transaction_id, "BKASH-TEST-998877")
+        self.assertEqual(order.transaction_id, "")
         self.assertEqual(order.items.count(), 1)
         self.assertEqual(order.items.first().book, book)
 
@@ -717,17 +725,17 @@ class BookStoreAPITests(TestCase):
         session_id = init_res.data['session_id']
         self.client.credentials()
 
-        # 2. Simulated PIN/QR endpoints & AllowAny process-payment bypasses must be blocked
+        # 2. Legacy simulated PIN/QR endpoints removed (401 anon / 404 auth) & AllowAny process-payment blocked
         bypass_pin = self.client.post('/api/orders/gateway-confirm-pin/', {
             "session_id": session_id,
             "pin": "12345",
         }, format='json')
-        self.assertEqual(bypass_pin.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn(bypass_pin.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_404_NOT_FOUND])
 
         bypass_qr = self.client.post('/api/orders/gateway-qr-scan/', {
             "session_id": session_id,
         }, format='json')
-        self.assertEqual(bypass_qr.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn(bypass_qr.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_404_NOT_FOUND])
 
         anon_process = self.client.post('/api/orders/process-payment/', {
             "order_id": order.id,
@@ -737,7 +745,16 @@ class BookStoreAPITests(TestCase):
         }, format='json')
         self.assertEqual(anon_process.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        # 3. Buyer submits manual Send Money proof (sender number + TrxID)
+        # 3. Unauthenticated submit without payment_token must be denied (403 Forbidden)
+        unauth_submit = self.client.post('/api/orders/gateway-submit-payment/', {
+            "session_id": session_id,
+            "sender_number": "01799887766",
+            "transaction_id": "BK8X7K2M9A",
+        }, format='json')
+        self.assertEqual(unauth_submit.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Authenticated order owner submits manual Send Money proof (sender number + TrxID)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
         submit_res = self.client.post('/api/orders/gateway-submit-payment/', {
             "session_id": session_id,
             "sender_number": "01799887766",
@@ -747,6 +764,15 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(submit_res.data['payment_status'], 'pending')
         self.assertEqual(submit_res.data['merchant_number'], '01305491964')
         self.assertEqual(submit_res.data['transaction_id'], 'BK8X7K2M9A')
+
+        # 3a. Double-submission overwrite while PENDING_VERIFICATION must be rejected
+        double_submit = self.client.post('/api/orders/gateway-submit-payment/', {
+            "session_id": session_id,
+            "sender_number": "01711111111",
+            "transaction_id": "OVERWRITE99",
+        }, format='json')
+        self.assertEqual(double_submit.status_code, status.HTTP_400_BAD_REQUEST)
+        self.client.credentials()
 
         order.refresh_from_db()
         self.assertEqual(order.payment_status, 'pending')
@@ -815,16 +841,24 @@ class BookStoreAPITests(TestCase):
         self.assertEqual(RedisInventoryManager.get_stock(book.id), 7)
 
         # Initiate Nagad session using signed payment_token then cancel before submitting payment
+        payment_token = create_res.data['payment_token']
         init_res = self.client.post('/api/orders/gateway-initiate/', {
             "order_id": order_id,
-            "payment_token": create_res.data['payment_token'],
+            "payment_token": payment_token,
             "provider": "nagad",
         }, format='json')
         self.assertEqual(init_res.status_code, status.HTTP_200_OK)
         session_id = init_res.data['session_id']
 
+        # Anonymous cancel without payment_token must be blocked
+        unauth_cancel = self.client.post('/api/orders/gateway-cancel/', {
+            "session_id": session_id,
+        }, format='json')
+        self.assertEqual(unauth_cancel.status_code, status.HTTP_403_FORBIDDEN)
+
         cancel_res = self.client.post('/api/orders/gateway-cancel/', {
             "session_id": session_id,
+            "payment_token": payment_token,
         }, format='json')
         self.assertEqual(cancel_res.status_code, status.HTTP_200_OK)
         self.assertTrue(cancel_res.data['restored_stock'])
@@ -840,6 +874,7 @@ class BookStoreAPITests(TestCase):
         # Submitting payment on cancelled session must fail
         submit_res = self.client.post('/api/orders/gateway-submit-payment/', {
             "session_id": session_id,
+            "payment_token": payment_token,
             "sender_number": "01712345678",
             "transaction_id": "NAGAD998877",
         }, format='json')
@@ -894,4 +929,194 @@ class BookStoreAPITests(TestCase):
             "provider": "bkash",
         }, format='json')
         self.assertEqual(valid_init.status_code, status.HTTP_200_OK)
+
+    def test_quantity_validation_and_stale_mfs_order_expiration(self):
+        """
+        Verify invalid/excessive quantity returns 400 (never 500), duplicate cart lines aggregate cleanly,
+        and expire_stale_unpaid_mfs_orders cancels abandoned unpaid MFS orders and restores stock.
+        """
+        from datetime import timedelta
+        from django.utils import timezone
+        from books.tasks import expire_stale_unpaid_mfs_orders
+        from books.redis_inventory import RedisInventoryManager
+
+        book = self.books[0]
+        book.stock = 12
+        book.save()
+        RedisInventoryManager.warm_stock(book.id, 12)
+
+        # Non-integer & excessive quantities yield 400 Bad Request
+        bad_qty = self.client.post(f'/api/books/{book.id}/buy/', {"quantity": "abc"}, format='json')
+        self.assertEqual(bad_qty.status_code, status.HTTP_400_BAD_REQUEST)
+
+        dos_qty = self.client.post('/api/orders/', {
+            "customer_name": "Bulk DoS",
+            "customer_email": "bulk@example.com",
+            "shipping_address": "Dhaka",
+            "payment_method": "bkash",
+            "items": [{"book_id": book.id, "quantity": 50}],
+        }, format='json')
+        self.assertEqual(dos_qty.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Abandoned MFS order older than TTL is cancelled and stock restored
+        res = self.client.post('/api/orders/', {
+            "customer_name": "Abandoned Buyer",
+            "customer_email": "abandoned@example.com",
+            "shipping_address": "Dhaka",
+            "payment_method": "bkash",
+            "items": [{"book_id": book.id, "quantity": 2}],
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        order_id = res.data['id']
+        book.refresh_from_db()
+        self.assertEqual(book.stock, 10)
+
+        Order.objects.filter(pk=order_id).update(created_at=timezone.now() - timedelta(minutes=30))
+        expired_count = expire_stale_unpaid_mfs_orders(max_age_minutes=20)
+        self.assertEqual(expired_count, 1)
+
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.status, 'cancelled')
+        self.assertEqual(order.payment_status, 'failed')
+        book.refresh_from_db()
+        self.assertEqual(book.stock, 12)
+        self.assertEqual(RedisInventoryManager.get_stock(book.id), 12)
+
+    def test_process_payment_rejects_email_only_ownership_and_sanitization_preserves_ampersand(self):
+        """
+        Verify process-payment requires user FK match (not unverified email match),
+        and sanitize_text strips tags without entity-encoding valid '&' / apostrophes.
+        """
+        from books.serializers import sanitize_text
+        self.assertEqual(sanitize_text("O'Reilly & Associates <script>bad()</script>"), "O'Reilly & Associates bad()")
+
+        guest_order = Order.objects.create(
+            order_number="FV-ORD-EMAIL-MATCH",
+            user=None,
+            customer_name="Guest",
+            customer_email=self.user.email,
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            total_amount=300.00,
+            status="confirmed",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        res = self.client.post('/api/orders/process-payment/', {
+            "order_id": guest_order.id,
+            "provider": "bkash",
+            "account_number": "01712345678",
+            "transaction_id": "HIJACK1234",
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_devil_audit_state_guards_and_input_validation(self):
+        """
+        Verify Devil Audit fixes:
+        - Cancelled orders cannot be reactivated via update-status.
+        - Paid orders cannot be downgraded to pending/failed or cancelled.
+        - Malformed UUID/order_id/email yield 400 (never 500), and Order XSS payloads are stripped.
+        - process-payment blocks duplicate TrxID and settled/cancelled orders.
+        """
+        from books.models import OrderItem
+        book = self.books[0]
+        book.stock = 10
+        book.save()
+
+        # 1. Malformed gateway IDs and invalid emails return 400 Bad Request
+        bad_init = self.client.post('/api/orders/gateway-initiate/', {"order_id": "not-an-int"}, format='json')
+        self.assertEqual(bad_init.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_uuid = self.client.post('/api/orders/gateway-submit-payment/', {
+            "session_id": "not-a-uuid",
+            "sender_number": "01712345678",
+            "transaction_id": "ABC12345",
+        }, format='json')
+        self.assertEqual(bad_uuid.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_email = self.client.post('/api/orders/', {
+            "customer_name": "Bad Email",
+            "customer_email": "not-an-email",
+            "shipping_address": "Dhaka",
+            "items": [{"book_id": book.id, "quantity": 1}],
+        }, format='json')
+        self.assertEqual(bad_email.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. Order creation strips XSS tags in customer_name & shipping_address
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        xss_order_res = self.client.post('/api/orders/', {
+            "customer_name": "<script>alert(1)</script>Rahim",
+            "customer_email": "rahim@example.com",
+            "shipping_address": "<img src=x onerror=alert(1)>Road 12, Dhaka",
+            "payment_method": "cod",
+            "items": [{"book_id": book.id, "quantity": 1}],
+        }, format='json')
+        self.assertEqual(xss_order_res.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn('<script>', xss_order_res.data['customer_name'])
+        self.assertNotIn('<img', xss_order_res.data['shipping_address'])
+
+        # 3. Cancelled order cannot be revived; paid order cannot be downgraded
+        admin_user = User.objects.create_superuser(username='audit_admin', email='aa@example.com', password='adminpassword')
+        admin_token = Token.objects.create(user=admin_user)
+        cancelled_order = Order.objects.create(
+            order_number="FV-ORD-CANCELLED-LOCK",
+            user=self.user,
+            customer_name="Buyer",
+            customer_email="buyer@example.com",
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            payment_status="failed",
+            total_amount=300.00,
+            status="cancelled",
+        )
+        OrderItem.objects.create(
+            order=cancelled_order, book=book, title=book.title, author=book.author,
+            unit_price=book.price, quantity=1, subtotal=book.price,
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {admin_token.key}')
+        revive_res = self.client.post(f'/api/orders/{cancelled_order.id}/update-status/', {"status": "processing"}, format='json')
+        self.assertEqual(revive_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        paid_order = Order.objects.create(
+            order_number="FV-ORD-PAID-LOCK",
+            user=self.user,
+            customer_name="Buyer",
+            customer_email="buyer@example.com",
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            payment_status="paid",
+            transaction_id="USEDTRX999",
+            total_amount=300.00,
+            status="processing",
+        )
+        downgrade_res = self.client.post(f'/api/orders/{paid_order.id}/update-status/', {"payment_status": "pending"}, format='json')
+        self.assertEqual(downgrade_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 4. process-payment rejects duplicate TrxID and paid orders
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+        unpaid_order = Order.objects.create(
+            order_number="FV-ORD-DUP-TRX",
+            user=self.user,
+            customer_name="Buyer",
+            customer_email="buyer@example.com",
+            shipping_address="Dhaka",
+            payment_method="bkash",
+            payment_status="pending",
+            total_amount=300.00,
+            status="confirmed",
+        )
+        dup_res = self.client.post('/api/orders/process-payment/', {
+            "order_id": unpaid_order.id,
+            "provider": "bkash",
+            "account_number": "01712345678",
+            "transaction_id": "USEDTRX999",
+        }, format='json')
+        self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        paid_res = self.client.post('/api/orders/process-payment/', {
+            "order_id": paid_order.id,
+            "provider": "bkash",
+            "account_number": "01712345678",
+            "transaction_id": "NEWTRX999",
+        }, format='json')
+        self.assertEqual(paid_res.status_code, status.HTTP_400_BAD_REQUEST)
 

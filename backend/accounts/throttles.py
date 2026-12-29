@@ -13,6 +13,14 @@ class AuthAnonRateThrottle(AnonRateThrottle):
     scope = 'auth_anon'
 
 
+class CheckoutAnonRateThrottle(AnonRateThrottle):
+    """
+    Limits unauthenticated burst checkout requests to prevent inventory starvation DoS.
+    Rate: 'checkout_anon' (10/min)
+    """
+    scope = 'checkout_anon'
+
+
 class LoginIpRateThrottle(AnonRateThrottle):
     """
     Strict burst rate throttle for login attempts originating from a single IP.

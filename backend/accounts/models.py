@@ -36,7 +36,7 @@ def create_or_save_user_profile(sender, instance, created, **kwargs):
     Ensures every User instance has a corresponding UserProfile with the proper role.
     """
     if created:
-        if instance.is_staff or instance.is_superuser or instance.username == 'admin':
+        if instance.is_staff or instance.is_superuser:
             default_role = UserProfile.Role.ADMIN
         elif 'seller' in instance.username.lower():
             default_role = UserProfile.Role.SELLER

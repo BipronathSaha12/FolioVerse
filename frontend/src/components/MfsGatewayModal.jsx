@@ -190,6 +190,7 @@ export function MfsGatewayModal({
     try {
       const res = await orderService.gatewaySubmitPayment({
         session_id: sessionId,
+        payment_token: order?.payment_token || '',
         sender_number: cleanPhone,
         transaction_id: cleanTrx,
       });
@@ -212,7 +213,10 @@ export function MfsGatewayModal({
   const handleClose = async () => {
     if (sessionId && step !== 'submitted') {
       try {
-        await orderService.gatewayCancel({ session_id: sessionId });
+        await orderService.gatewayCancel({
+          session_id: sessionId,
+          payment_token: order?.payment_token || '',
+        });
       } catch (err) {
         // silent fail on cancel
       }

@@ -82,10 +82,6 @@ export const orderService = {
   // MFS Manual Send Money Gateway Suite
   gatewayInitiate: (data) => api.post('/orders/gateway-initiate/', data),
   gatewaySubmitPayment: (data) => api.post('/orders/gateway-submit-payment/', data),
-  gatewaySendOtp: (data) => api.post('/orders/gateway-send-otp/', data),
-  gatewayVerifyOtp: (data) => api.post('/orders/gateway-verify-otp/', data),
-  gatewayConfirmPin: (data) => api.post('/orders/gateway-confirm-pin/', data),
-  gatewayQrScan: (data) => api.post('/orders/gateway-qr-scan/', data),
   gatewayCancel: (data) => api.post('/orders/gateway-cancel/', data),
 };
 

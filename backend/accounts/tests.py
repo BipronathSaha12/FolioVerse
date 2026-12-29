@@ -90,3 +90,27 @@ class AccountsAPITests(TestCase):
         response = self.client.get('/api/user/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['role'], 'buyer')
+
+    def test_expired_token_rejected_and_min_password_enforced(self):
+        """
+        Expired DRF tokens must be rejected with 401 and deleted; short passwords (<8) rejected.
+        """
+        from datetime import timedelta
+        from django.utils import timezone
+
+        short_pw = self.client.post(self.register_url, {
+            "username": "shortpwuser",
+            "email": "short@example.com",
+            "password": "123456",
+            "password_confirm": "123456",
+        }, format='json')
+        self.assertEqual(short_pw.status_code, status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.create_user(username='exp_user', email='exp@example.com', password='password123')
+        token = Token.objects.create(user=user)
+        Token.objects.filter(pk=token.pk).update(created=timezone.now() - timedelta(days=10))
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        res = self.client.get('/api/user/')
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())

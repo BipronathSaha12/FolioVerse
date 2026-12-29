@@ -1,19 +1,21 @@
 import ipaddress
 import re
 from urllib.parse import urlparse
-from django.utils.html import escape
 from rest_framework import serializers
 from .models import Book
 
 
 def sanitize_text(text: str) -> str:
     """
-    Sanitizes user input to prevent Stored Cross-Site Scripting (XSS).
-    Strips leading/trailing whitespace and escapes dangerous HTML characters.
+    Sanitizes user input to prevent Stored Cross-Site Scripting (XSS)
+    by stripping HTML/script tags and angle brackets without corrupting
+    valid punctuation (such as '&' or apostrophes) in stored records.
     """
     if not text:
         return ''
-    return escape(str(text).strip())
+    cleaned = re.sub(r'<[^>]*>', '', str(text))
+    cleaned = cleaned.replace('<', '').replace('>', '').strip()
+    return cleaned
 
 
 def validate_safe_url(url: str) -> str:

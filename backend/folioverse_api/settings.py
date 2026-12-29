@@ -168,9 +168,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Django REST Framework Configuration
 REST_FRAMEWORK = {
-    # Token & Session Authentication
+    # Token & Session Authentication (with server-side Token TTL)
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+        'accounts.authentication.ExpiringTokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     # Default Permissions: Authenticated users can modify, safe methods are allowed for all
@@ -197,9 +197,13 @@ REST_FRAMEWORK = {
         'auth_anon': '10/minute',
         'auth_login': '5/minute',
         'auth_login_composite': '5/minute',
+        'checkout_anon': '10/minute',
         'contact_burst': '5/minute',
     },
 }
+
+# Server-side Token Lifetime (days)
+AUTH_TOKEN_TTL_DAYS = int(os.getenv('AUTH_TOKEN_TTL_DAYS', 7))
 
 # -----------------------------------------------------------------------------
 # Cache Configuration (Redis with LocMem fallback)
@@ -244,6 +248,12 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    'expire-stale-unpaid-mfs-orders': {
+        'task': 'books.tasks.expire_stale_unpaid_mfs_orders',
+        'schedule': 600.0,  # Every 10 minutes
+    },
+}
 
 # -----------------------------------------------------------------------------
 # Layer 1: Network, Transport & Edge Security

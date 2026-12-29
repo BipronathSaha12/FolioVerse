@@ -1,7 +1,11 @@
+import re
 import time
+import uuid
 import random
 from decimal import Decimal
 from django.core import signing
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.contrib.auth.models import User
@@ -12,15 +16,18 @@ from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from django_filters.rest_framework import DjangoFilterBackend
 
 from .models import Book, Order, OrderItem, ContactInquiry, PaymentTransaction
-from .serializers import BookSerializer, OrderSerializer, OrderItemSerializer, ContactInquirySerializer
+from .serializers import BookSerializer, OrderSerializer, OrderItemSerializer, ContactInquirySerializer, sanitize_text
 from .pagination import BookPagination
 from .filters import BookFilter
 from .payment_gateway import gateway_provider
 from .permissions import IsOwnerOrReadOnly, IsOrderParticipantOrAdmin, IsContactManagerOrSubmitOnly
 from .redis_inventory import RedisInventoryManager
+from accounts.throttles import CheckoutAnonRateThrottle
 
 PAYMENT_TOKEN_SALT = 'folioverse.payment.initiate'
 PAYMENT_TOKEN_MAX_AGE = 1800  # 30 minutes
+MAX_ORDER_ITEM_QUANTITY = 20
+MAX_CART_TOTAL_ITEMS = 50
 
 
 def _generate_payment_token(order):
@@ -40,6 +47,51 @@ def _verify_payment_token(token, order_id):
         return str(payload.get('order_id')) == str(order_id)
     except signing.BadSignature:
         return False
+
+
+def _authorize_gateway_session(request, session_id, payment_token=''):
+    """
+    Ensures the caller of a gateway session endpoint holds either a valid signed
+    payment_token matching the transaction's order, or authenticated order ownership / admin privileges.
+    """
+    try:
+        parsed_uuid = uuid.UUID(str(session_id))
+    except (ValueError, TypeError, AttributeError):
+        return False, Response({"error": "Invalid session_id format."}, status=status.HTTP_400_BAD_REQUEST)
+
+    txn = PaymentTransaction.objects.select_related('order').filter(session_id=parsed_uuid).first()
+    if not txn:
+        is_auth = bool(request.user and request.user.is_authenticated)
+        has_valid_sig = False
+        if payment_token:
+            try:
+                signing.loads(payment_token, salt=PAYMENT_TOKEN_SALT, max_age=PAYMENT_TOKEN_MAX_AGE)
+                has_valid_sig = True
+            except signing.BadSignature:
+                has_valid_sig = False
+        if not is_auth and not has_valid_sig:
+            return False, Response(
+                {"error": "A valid signed payment_token or authenticated order ownership is required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return True, None
+
+    has_valid_token = _verify_payment_token(payment_token, txn.order_id)
+    is_owner_or_admin = bool(
+        request.user
+        and request.user.is_authenticated
+        and (
+            request.user.is_staff
+            or request.user.is_superuser
+            or txn.order.user_id == request.user.id
+        )
+    )
+    if not has_valid_token and not is_owner_or_admin:
+        return False, Response(
+            {"error": "You are not authorized to access this payment session."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return True, None
 
 
 class BookViewSet(viewsets.ModelViewSet):
@@ -80,23 +132,41 @@ class BookViewSet(viewsets.ModelViewSet):
         else:
             serializer.save()
 
-    @action(detail=True, methods=['post'], permission_classes=[permissions.AllowAny])
+    @action(
+        detail=True,
+        methods=['post'],
+        permission_classes=[permissions.AllowAny],
+        throttle_classes=[CheckoutAnonRateThrottle, UserRateThrottle],
+    )
     def buy(self, request, pk=None):
         """
         High-scale, concurrency-safe flash-sale purchase endpoint.
-        Manages atomic inventory decrements in Redis via Lua scripts,
-        eliminating row lock contention (select_for_update) and supporting 100k+ active shoppers.
-        Persists to PostgreSQL with compensation rollback on error.
+        Manages atomic inventory decrements in Redis via Lua scripts and enforces
+        row-level select_for_update() consistency inside PostgreSQL on commit.
         """
-        quantity = int(request.data.get('quantity', 1))
-        if quantity <= 0:
+        try:
+            quantity = int(request.data.get('quantity', 1))
+        except (TypeError, ValueError):
             return Response(
-                {"error": "Purchase quantity must be at least 1."},
+                {"error": "Purchase quantity must be a valid integer."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if quantity <= 0 or quantity > MAX_ORDER_ITEM_QUANTITY:
+            return Response(
+                {"error": f"Purchase quantity must be between 1 and {MAX_ORDER_ITEM_QUANTITY}."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        payment_method = (request.data.get('payment_method') or 'cod').lower()
+        if payment_method not in ['bkash', 'nagad', 'rocket', 'cod']:
+            return Response(
+                {"error": f"Invalid payment method '{payment_method}'."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
-            book = Book.objects.get(pk=pk)
+            book = Book.objects.using('default').get(pk=pk)
         except Book.DoesNotExist:
             return Response({"error": "Book not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -113,34 +183,44 @@ class BookViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # 2. Persist inventory state in PostgreSQL and create real Order and OrderItem
+        # 2. Persist inventory state with DB row-lock guard (prevents out-of-order overwrites or fallback races)
         try:
             with transaction.atomic():
-                book.stock = remaining_stock
-                # Ensure book has a seller associated for seller dashboard attribution
-                if not book.seller:
+                locked_book = Book.objects.select_for_update().get(pk=book.id)
+                if locked_book.stock < quantity:
+                    raise ValueError(
+                        f"Insufficient stock. Only {locked_book.stock} item(s) available for '{locked_book.title}'."
+                    )
+
+                locked_book.stock -= quantity
+                if not locked_book.seller:
                     default_seller = User.objects.filter(profile__role='seller').first() or User.objects.filter(is_staff=True).first()
                     if default_seller:
-                        book.seller = default_seller
-                book.save()
+                        locked_book.seller = default_seller
+                locked_book._skip_redis_warm = True
+                locked_book.save()
 
                 buyer_user = request.user if (request.user and request.user.is_authenticated) else None
-                customer_name = (request.data.get('customer_name') or '').strip()
-                if not customer_name:
-                    customer_name = (buyer_user.get_full_name() or buyer_user.username) if buyer_user else 'Direct Buyer'
+                raw_name = (request.data.get('customer_name') or '').strip()
+                if not raw_name:
+                    raw_name = (buyer_user.get_full_name() or buyer_user.username) if buyer_user else 'Direct Buyer'
+                customer_name = sanitize_text(raw_name) or 'Direct Buyer'
 
                 customer_email = (request.data.get('customer_email') or '').strip()
                 if not customer_email:
                     customer_email = buyer_user.email if (buyer_user and buyer_user.email) else 'buyer@folioverse.com'
+                try:
+                    validate_email(customer_email)
+                except DjangoValidationError:
+                    raise ValueError("Please provide a valid email address.")
 
-                customer_phone = (request.data.get('customer_phone') or '').strip() or '01700000000'
-                shipping_address = (request.data.get('shipping_address') or '').strip() or 'Standard Courier Delivery'
-                payment_method = (request.data.get('payment_method') or 'cod').lower()
-                transaction_id = (request.data.get('transaction_id') or '').strip()
-                # All orders start as 'pending' payment_status until verified/approved by Admin (MFS) or paid on delivery (COD)
+                customer_phone = sanitize_text((request.data.get('customer_phone') or '').strip() or '01700000000')
+                shipping_address = sanitize_text((request.data.get('shipping_address') or '').strip() or 'Standard Courier Delivery')
+                # Ignore client-supplied transaction_id at creation; proofs must go through gateway-submit-payment
+                transaction_id = ''
                 initial_pay_status = 'pending'
 
-                item_subtotal = Decimal(str(book.price)) * quantity
+                item_subtotal = Decimal(str(locked_book.price)) * quantity
                 order_number = f"FV-ORD-{int(time.time())}-{random.randint(1000, 9999)}"
 
                 order = Order.objects.create(
@@ -159,15 +239,18 @@ class BookViewSet(viewsets.ModelViewSet):
 
                 OrderItem.objects.create(
                     order=order,
-                    book=book,
-                    title=book.title,
-                    author=book.author,
-                    category=book.category or 'Literature & Novel',
-                    cover_image=book.cover_image or '',
-                    unit_price=book.price,
+                    book=locked_book,
+                    title=locked_book.title,
+                    author=locked_book.author,
+                    category=locked_book.category or 'Literature & Novel',
+                    cover_image=locked_book.cover_image or '',
+                    unit_price=locked_book.price,
                     quantity=quantity,
                     subtotal=item_subtotal,
                 )
+        except ValueError as e:
+            RedisInventoryManager.rollback_stock(book.id, quantity)
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             # Compensate in Redis if database persistence fails
             RedisInventoryManager.rollback_stock(book.id, quantity)
@@ -176,23 +259,23 @@ class BookViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-        total_amount = float(book.price) * quantity
+        total_amount = float(locked_book.price) * quantity
 
         return Response({
-            "message": f"Successfully purchased {quantity} copy(ies) of '{book.title}'!",
+            "message": f"Successfully purchased {quantity} copy(ies) of '{locked_book.title}'!",
             "order": {
                 "order_id": order.id,
                 "order_number": order.order_number,
-                "book_id": book.id,
-                "title": book.title,
-                "author": book.author,
-                "category": book.category,
-                "subcategory": book.subcategory,
+                "book_id": locked_book.id,
+                "title": locked_book.title,
+                "author": locked_book.author,
+                "category": locked_book.category,
+                "subcategory": locked_book.subcategory,
                 "quantity": quantity,
-                "unit_price": str(book.price),
+                "unit_price": str(locked_book.price),
                 "total_amount": f"{total_amount:.2f}",
-                "remaining_stock": book.stock,
-                "status": book.status,
+                "remaining_stock": locked_book.stock,
+                "status": locked_book.status,
                 "payment_method": order.payment_method,
                 "payment_status": order.payment_status,
                 "transaction_id": order.transaction_id,
@@ -280,6 +363,11 @@ class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
     permission_classes = [IsOrderParticipantOrAdmin]
     ordering = ['-id']
+
+    def get_throttles(self):
+        if self.action == 'create':
+            return [CheckoutAnonRateThrottle(), UserRateThrottle()]
+        return [AnonRateThrottle(), UserRateThrottle()]
 
     def get_queryset(self):
         user = self.request.user
@@ -681,23 +769,43 @@ class OrderViewSet(viewsets.ModelViewSet):
                 )
 
         with transaction.atomic():
-            if new_status == 'cancelled' and order.status != 'cancelled' and order.payment_status != 'paid':
-                gateway_provider._restore_order_inventory_and_cancel(order)
-                order.refresh_from_db()
-                PaymentTransaction.objects.filter(order=order).exclude(status='PAID').update(status='CANCELLED')
+            locked_order = Order.objects.select_for_update().get(pk=order.pk)
+
+            # Prevent reviving cancelled orders (stock already restored) or downgrading settled orders
+            if locked_order.status == 'cancelled':
+                return Response(
+                    {"error": "Cancelled orders cannot be reactivated after stock restoration."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if locked_order.payment_status == 'paid' and new_payment_status in ('pending', 'failed'):
+                return Response(
+                    {"error": "Paid orders cannot be reverted to pending or failed."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if locked_order.payment_status == 'paid' and new_status == 'cancelled':
+                return Response(
+                    {"error": "Paid orders cannot be cancelled via status update."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if new_status == 'cancelled':
+                gateway_provider._restore_order_inventory_and_cancel(locked_order)
+                locked_order.refresh_from_db()
+                PaymentTransaction.objects.filter(order=locked_order).exclude(status='PAID').update(status='CANCELLED')
             else:
                 if new_status:
-                    order.status = new_status
+                    locked_order.status = new_status
                 if new_payment_status:
-                    order.payment_status = new_payment_status
+                    locked_order.payment_status = new_payment_status
                     if new_payment_status == 'paid':
-                        PaymentTransaction.objects.filter(order=order).exclude(status='CANCELLED').update(
+                        PaymentTransaction.objects.filter(order=locked_order).exclude(status='CANCELLED').update(
                             status='PAID',
-                            transaction_id=order.transaction_id or '',
+                            transaction_id=locked_order.transaction_id or '',
                         )
-                if new_transaction_id:
-                    order.transaction_id = str(new_transaction_id).strip()
-                order.save()
+                if new_transaction_id and is_admin:
+                    locked_order.transaction_id = sanitize_text(str(new_transaction_id).strip())
+                locked_order.save()
+            order = locked_order
 
         return Response({
             "message": f"Order #{order.order_number} status updated to '{order.status}'.",
@@ -736,15 +844,19 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        if len(transaction_id) < 6:
+        if len(transaction_id) < 6 or len(transaction_id) > 64 or not re.match(r'^[A-Z0-9\-_]+$', transaction_id):
             return Response(
-                {"error": "Please enter the valid Transaction ID (TrxID) received after sending money."},
+                {"error": "Please enter a valid Transaction ID (6-64 alphanumeric characters)."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         matching_order = None
-        if order_id:
-            matching_order = Order.objects.filter(id=order_id).first()
+        if order_id is not None and str(order_id).strip() != '':
+            try:
+                parsed_order_id = int(order_id)
+            except (TypeError, ValueError):
+                return Response({"error": "order_id must be a valid integer."}, status=status.HTTP_400_BAD_REQUEST)
+            matching_order = Order.objects.filter(id=parsed_order_id).first()
         elif order_number:
             matching_order = Order.objects.filter(order_number=order_number).first()
 
@@ -752,11 +864,16 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Response({"error": "Matching order not found."}, status=status.HTTP_404_NOT_FOUND)
 
         is_admin = bool(request.user.is_staff or request.user.is_superuser)
-        is_owner = (matching_order.user == request.user) or (
-            request.user.email and matching_order.customer_email.lower() == request.user.email.lower()
-        )
+        is_owner = bool(matching_order.user_id and matching_order.user_id == request.user.id)
         if not (is_admin or is_owner):
             return Response({"error": "You do not have permission to submit payment for this order."}, status=status.HTTP_403_FORBIDDEN)
+
+        if matching_order.payment_status == 'paid':
+            return Response({"error": "This order is already paid."}, status=status.HTTP_400_BAD_REQUEST)
+        if matching_order.status == 'cancelled':
+            return Response({"error": "Cannot submit payment for a cancelled order."}, status=status.HTTP_400_BAD_REQUEST)
+        if Order.objects.filter(transaction_id__iexact=transaction_id).exclude(pk=matching_order.pk).exclude(status='cancelled').exists():
+            return Response({"error": f"Transaction ID '{transaction_id}' has already been used for another order."}, status=status.HTTP_400_BAD_REQUEST)
 
         matching_order.payment_status = 'pending'
         matching_order.payment_method = provider
@@ -794,6 +911,11 @@ class OrderViewSet(viewsets.ModelViewSet):
         if not order_id:
             return Response({"error": "order_id is required to initiate gateway session."}, status=status.HTTP_400_BAD_REQUEST)
 
+        try:
+            order_id = int(order_id)
+        except (TypeError, ValueError):
+            return Response({"error": "order_id must be a valid integer."}, status=status.HTTP_400_BAD_REQUEST)
+
         has_valid_token = _verify_payment_token(payment_token, order_id)
         is_authenticated = bool(request.user and request.user.is_authenticated)
 
@@ -824,94 +946,25 @@ class OrderViewSet(viewsets.ModelViewSet):
         except Exception as e:
             return Response({"error": f"Failed to initiate payment session: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    @action(detail=False, methods=['post'], url_path='gateway-send-otp', permission_classes=[permissions.AllowAny])
-    def gateway_send_otp(self, request):
-        """
-        Dispatches an authentic 6-digit carrier SMS OTP for the active gateway session.
-        """
-        session_id = request.data.get('session_id')
-        phone = (request.data.get('phone') or '').strip()
-
-        if not session_id:
-            return Response({"error": "session_id is required."}, status=status.HTTP_400_BAD_REQUEST)
-        if not phone:
-            return Response({"error": "Mobile phone number is required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            result = gateway_provider.send_otp(session_id=session_id, phone=phone)
-            return Response(result, status=status.HTTP_200_OK)
-        except ValueError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({"error": f"Failed to dispatch OTP: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    @action(detail=False, methods=['post'], url_path='gateway-verify-otp', permission_classes=[permissions.AllowAny])
-    def gateway_verify_otp(self, request):
-        """
-        Verifies the 6-digit OTP code against session state and expiration time.
-        """
-        session_id = request.data.get('session_id')
-        otp_code = (request.data.get('otp_code') or '').strip()
-
-        if not session_id or not otp_code:
-            return Response({"error": "session_id and otp_code are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            result = gateway_provider.verify_otp(session_id=session_id, otp_code=otp_code)
-            return Response(result, status=status.HTTP_200_OK)
-        except ValueError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({"error": f"Failed to verify OTP: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    @action(detail=False, methods=['post'], url_path='gateway-confirm-pin', permission_classes=[permissions.AllowAny])
-    def gateway_confirm_pin(self, request):
-        """
-        Validates masked MFS PIN, settles payment atomically, and updates Order to PAID.
-        """
-        session_id = request.data.get('session_id')
-        pin = (request.data.get('pin') or '').strip()
-
-        if not session_id or not pin:
-            return Response({"error": "session_id and pin are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            result = gateway_provider.confirm_pin(session_id=session_id, pin=pin)
-            return Response(result, status=status.HTTP_200_OK)
-        except ValueError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({"error": f"Failed to confirm PIN: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    @action(detail=False, methods=['post'], url_path='gateway-qr-scan', permission_classes=[permissions.AllowAny])
-    def gateway_qr_scan(self, request):
-        """
-        Simulates dynamic QR scan confirmation directly from the buyer's mobile app.
-        """
-        session_id = request.data.get('session_id')
-        if not session_id:
-            return Response({"error": "session_id is required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            result = gateway_provider.simulate_qr_scan(session_id=session_id)
-            return Response(result, status=status.HTTP_200_OK)
-        except ValueError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as e:
-            return Response({"error": f"QR scan confirmation failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
     @action(detail=False, methods=['post'], url_path='gateway-submit-payment', permission_classes=[permissions.AllowAny])
     def gateway_submit_payment(self, request):
         """
         Records buyer's manual Send Money proof (sender number + MFS Transaction ID)
         sent to 01305491964. Marks session as PENDING_VERIFICATION for Admin approval.
+        Requires valid signed payment_token or authenticated order ownership.
         """
         session_id = request.data.get('session_id')
+        payment_token = (request.data.get('payment_token') or '').strip()
         sender_number = (request.data.get('sender_number') or request.data.get('phone') or '').strip()
         transaction_id = (request.data.get('transaction_id') or '').strip()
 
         if not session_id:
             return Response({"error": "session_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        authorized, err_response = _authorize_gateway_session(request, session_id, payment_token)
+        if not authorized:
+            return err_response
+
         if not sender_number:
             return Response({"error": "Your sender mobile number is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not transaction_id:
@@ -933,15 +986,23 @@ class OrderViewSet(viewsets.ModelViewSet):
     def gateway_cancel(self, request):
         """
         Cancels active gateway session and restores reserved inventory for unpaid orders.
+        Requires valid signed payment_token or authenticated order ownership.
         """
         session_id = request.data.get('session_id')
+        payment_token = (request.data.get('payment_token') or '').strip()
         if session_id:
+            authorized, err_response = _authorize_gateway_session(request, session_id, payment_token)
+            if not authorized:
+                return err_response
             res = gateway_provider.cancel(session_id)
             return Response(res, status=status.HTTP_200_OK)
         return Response({"status": "CANCELLED", "restored_stock": False}, status=status.HTTP_200_OK)
 
     def create(self, request, *args, **kwargs):
         data = request.data
+        if not isinstance(data, dict):
+            return Response({"error": "Order payload must be a JSON object."}, status=status.HTTP_400_BAD_REQUEST)
+
         items_data = data.get('items', [])
         if not items_data or not isinstance(items_data, list):
             return Response(
@@ -949,17 +1010,22 @@ class OrderViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        customer_name = (data.get('customer_name') or '').strip()
+        customer_name = sanitize_text((data.get('customer_name') or '').strip())
         customer_email = (data.get('customer_email') or '').strip()
-        customer_phone = (data.get('customer_phone') or '').strip()
-        shipping_address = (data.get('shipping_address') or '').strip()
+        customer_phone = sanitize_text((data.get('customer_phone') or '').strip())
+        shipping_address = sanitize_text((data.get('shipping_address') or '').strip())
         payment_method = (data.get('payment_method') or 'cod').lower()
-        transaction_id = (data.get('transaction_id') or '').strip()
+        # Ignore client-supplied transaction_id at creation; proofs must be submitted via gateway-submit-payment
+        transaction_id = ''
 
         if not customer_name:
             return Response({"error": "Full name is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not customer_email:
             return Response({"error": "Email address is required."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_email(customer_email)
+        except DjangoValidationError:
+            return Response({"error": "Please enter a valid email address."}, status=status.HTTP_400_BAD_REQUEST)
         if not shipping_address:
             return Response({"error": "Shipping address is required."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -976,36 +1042,60 @@ class OrderViewSet(viewsets.ModelViewSet):
         # Resolve User association strictly from verified authentication state
         resolved_user = request.user if (request.user and request.user.is_authenticated) else None
 
-        # Atomic Redis inventory reservation for all cart items (Flash-Sale Safe)
-        decremented_items = []
+        # Validate & aggregate requested quantities per book_id (prevents duplicate-line bugs & quantity DoS)
+        qty_by_book = {}
+        total_qty = 0
         for item in items_data:
-            book_id = item.get('book_id') or item.get('id')
-            qty = int(item.get('quantity', 1))
-
-            if qty <= 0:
-                for b_id, q, _, _ in decremented_items:
-                    RedisInventoryManager.rollback_stock(b_id, q)
+            if not isinstance(item, dict):
+                return Response({"error": "Invalid order item payload."}, status=status.HTTP_400_BAD_REQUEST)
+            raw_book_id = item.get('book_id') or item.get('id')
+            try:
+                book_id = int(raw_book_id)
+                qty = int(item.get('quantity', 1))
+            except (TypeError, ValueError):
                 return Response(
-                    {"error": f"Quantity for book ID {book_id} must be at least 1."},
-                    status=status.HTTP_400_BAD_REQUEST
+                    {"error": "Each order item must have valid integer book_id and quantity."},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            try:
-                book = Book.objects.get(pk=book_id)
-            except Book.DoesNotExist:
-                for b_id, q, _, _ in decremented_items:
-                    RedisInventoryManager.rollback_stock(b_id, q)
+            if qty <= 0 or qty > MAX_ORDER_ITEM_QUANTITY:
+                return Response(
+                    {"error": f"Quantity for book ID {book_id} must be between 1 and {MAX_ORDER_ITEM_QUANTITY}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            qty_by_book[book_id] = qty_by_book.get(book_id, 0) + qty
+            if qty_by_book[book_id] > MAX_ORDER_ITEM_QUANTITY:
+                return Response(
+                    {"error": f"Maximum {MAX_ORDER_ITEM_QUANTITY} copies allowed per book in a single order."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            total_qty += qty
+
+        if total_qty > MAX_CART_TOTAL_ITEMS:
+            return Response(
+                {"error": f"Maximum {MAX_CART_TOTAL_ITEMS} total books allowed per order."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sorted_book_ids = sorted(qty_by_book.keys())
+        books_map = Book.objects.using('default').in_bulk(sorted_book_ids)
+        for book_id in sorted_book_ids:
+            if book_id not in books_map:
                 return Response(
                     {"error": f"Book with ID {book_id} was not found in catalog."},
                     status=status.HTTP_404_NOT_FOUND
                 )
 
-            # Atomic Redis Lua decrement
+        # Atomic Redis inventory reservation for all cart items (Flash-Sale Safe, sorted order prevents deadlocks)
+        decremented_items = []
+        for book_id in sorted_book_ids:
+            book = books_map[book_id]
+            qty = qty_by_book[book_id]
             success, remaining, err = RedisInventoryManager.decrement_stock(
                 book.id, qty, db_fallback_book=book
             )
             if not success:
-                # Roll back any previously decremented items in this transaction
                 for b_id, q, _, _ in decremented_items:
                     RedisInventoryManager.rollback_stock(b_id, q)
                 return Response(
@@ -1016,12 +1106,16 @@ class OrderViewSet(viewsets.ModelViewSet):
                     },
                     status=status.HTTP_400_BAD_REQUEST
                 )
-
             decremented_items.append((book.id, qty, remaining, book))
 
-        # Database persistence
+        # Database persistence with row-level select_for_update() guard
         try:
             with transaction.atomic():
+                locked_books = {
+                    b.id: b
+                    for b in Book.objects.select_for_update().filter(pk__in=sorted_book_ids).order_by('id')
+                }
+
                 order_number = f"FV-ORD-{int(time.time())}-{random.randint(1000, 9999)}"
                 order = Order.objects.create(
                     order_number=order_number,
@@ -1037,34 +1131,42 @@ class OrderViewSet(viewsets.ModelViewSet):
                     status='confirmed',
                 )
 
+                default_seller = None
                 total_amount = Decimal('0.00')
                 created_items = []
 
-                for book_id, qty, remaining_stock, book in decremented_items:
-                    # Update stock in PostgreSQL
-                    book.stock = remaining_stock
-                    if not book.seller:
-                        default_seller = User.objects.filter(profile__role='seller').first() or User.objects.filter(is_staff=True).first()
-                        if default_seller:
-                            book.seller = default_seller
-                    book.save()
+                for book_id, qty, _remaining_stock, _book in decremented_items:
+                    locked_book = locked_books[book_id]
+                    if locked_book.stock < qty:
+                        raise ValueError(
+                            f"Insufficient stock for '{locked_book.title}'. Available: {locked_book.stock}, requested: {qty}."
+                        )
 
-                    item_subtotal = book.price * qty
+                    locked_book.stock -= qty
+                    if not locked_book.seller:
+                        if default_seller is None:
+                            default_seller = User.objects.filter(profile__role='seller').first() or User.objects.filter(is_staff=True).first()
+                        if default_seller:
+                            locked_book.seller = default_seller
+                    locked_book._skip_redis_warm = True
+                    locked_book.save()
+
+                    item_subtotal = locked_book.price * qty
                     total_amount += item_subtotal
 
-                    order_item = OrderItem.objects.create(
+                    created_items.append(OrderItem(
                         order=order,
-                        book=book,
-                        title=book.title,
-                        author=book.author,
-                        category=book.category or 'Literature & Novel',
-                        cover_image=book.cover_image or '',
-                        unit_price=book.price,
+                        book=locked_book,
+                        title=locked_book.title,
+                        author=locked_book.author,
+                        category=locked_book.category or 'Literature & Novel',
+                        cover_image=locked_book.cover_image or '',
+                        unit_price=locked_book.price,
                         quantity=qty,
                         subtotal=item_subtotal,
-                    )
-                    created_items.append(order_item)
+                    ))
 
+                OrderItem.objects.bulk_create(created_items)
                 order.total_amount = total_amount
                 order.save()
 
@@ -1072,6 +1174,10 @@ class OrderViewSet(viewsets.ModelViewSet):
                 response_data = dict(serializer.data)
                 response_data['payment_token'] = _generate_payment_token(order)
                 return Response(response_data, status=status.HTTP_201_CREATED)
+        except ValueError as e:
+            for b_id, q, _, _ in decremented_items:
+                RedisInventoryManager.rollback_stock(b_id, q)
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             # If database persistence fails, roll back all reserved inventory in Redis
             for b_id, q, _, _ in decremented_items:

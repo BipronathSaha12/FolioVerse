@@ -67,11 +67,11 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
         },
     }
 
-    TERMINAL_STATUSES = {'PAID', 'CANCELLED', 'FAILED', 'EXPIRED'}
+    TERMINAL_STATUSES = {'PAID', 'CANCELLED', 'FAILED', 'EXPIRED', 'PENDING_VERIFICATION'}
 
     def _get_active_transaction(self, session_id, for_update=False):
         """
-        Fetches a PaymentTransaction and validates that it has not expired or reached a terminal state.
+        Fetches a PaymentTransaction and validates that it has not expired, been submitted, or reached a terminal state.
         """
         qs = PaymentTransaction.objects.select_related('order')
         if for_update:
@@ -84,6 +84,8 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
 
         if txn.status == 'PAID':
             raise ValueError("This payment session has already been settled.")
+        if txn.status == 'PENDING_VERIFICATION':
+            raise ValueError("Payment proof for this session has already been submitted and is awaiting Admin verification.")
         if txn.status == 'CANCELLED':
             raise ValueError("Payment session was cancelled. Please initiate a new payment.")
         if txn.status == 'FAILED':
@@ -240,26 +242,6 @@ class SimulatorGatewayProvider(PaymentGatewayProvider):
                 f"for verification against {cfg['merchant_number']}."
             ),
         }
-
-    def send_otp(self, session_id, phone):
-        raise ValueError(
-            f"Simulated OTP is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID."
-        )
-
-    def verify_otp(self, session_id, otp_code):
-        raise ValueError(
-            f"Simulated OTP is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID."
-        )
-
-    def confirm_pin(self, session_id, pin):
-        raise ValueError(
-            f"Simulated PIN settlement is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID for Admin approval."
-        )
-
-    def simulate_qr_scan(self, session_id):
-        raise ValueError(
-            f"Simulated QR auto-settlement is disabled. Please Send Money to {self.MERCHANT_NUMBER} and submit your Transaction ID for Admin approval."
-        )
 
     def cancel(self, session_id):
         with transaction.atomic():

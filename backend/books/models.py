@@ -102,8 +102,8 @@ class Book(models.Model):
         else:
             self.status = 'available'
         super().save(*args, **kwargs)
-        # Warm / update Redis inventory cache if book has an ID
-        if self.id:
+        # Warm / update Redis inventory cache only on direct stock edits (not concurrent order decrements)
+        if self.id and not getattr(self, '_skip_redis_warm', False):
             try:
                 from .redis_inventory import RedisInventoryManager
                 RedisInventoryManager.warm_stock(self.id, self.stock)

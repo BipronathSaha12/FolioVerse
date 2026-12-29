@@ -19,14 +19,19 @@ class PrimaryReplicaRouter:
 
     def db_for_read(self, model, **hints):
         """
-        Directs read queries to 'replica' if configured in DATABASES.
-        Falls back to 'default' if 'replica' is not configured or for auth/sessions.
+        Directs read-only catalog queries (Book) to 'replica' if configured in DATABASES.
+        Authentication tokens, user profiles, sessions, and transactional checkout tables
+        (Order, OrderItem, PaymentTransaction) always read from 'default' (Primary) to
+        guarantee strict read-your-own-writes consistency.
         """
-        # Critical authentication, permission, and session queries stay on primary
-        if model._meta.app_label in ['auth', 'sessions', 'admin']:
+        if hints.get('force_primary'):
             return 'default'
 
-        if 'replica' in settings.DATABASES:
+        is_catalog_read = (
+            model._meta.app_label == 'books'
+            and model._meta.model_name == 'book'
+        )
+        if is_catalog_read and 'replica' in settings.DATABASES:
             return 'replica'
         return 'default'
 

@@ -14,7 +14,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'role', 'is_staff', 'is_superuser', 'date_joined']
 
     def get_role(self, obj):
-        if obj.is_staff or obj.is_superuser or obj.username == 'admin':
+        if obj.is_staff or obj.is_superuser:
             return 'admin'
         if hasattr(obj, 'profile') and obj.profile:
             return str(obj.profile.role)
@@ -22,7 +22,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=True, min_length=6, style={'input_type': 'password'})
+    password = serializers.CharField(write_only=True, required=True, min_length=8, style={'input_type': 'password'})
     password_confirm = serializers.CharField(write_only=True, required=False, style={'input_type': 'password'})
     email = serializers.EmailField(required=True)
     role = serializers.ChoiceField(choices=['buyer', 'seller'], default='buyer', required=False)
