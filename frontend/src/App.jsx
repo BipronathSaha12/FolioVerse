@@ -66,6 +66,8 @@ function CatalogHome({
   setBookModal,
   setDeleteModal,
   isAuthenticated,
+  isAdmin,
+  apiConnected,
   handleRequireAuth,
   handleSeedDatabase,
   isSeeding,
@@ -166,8 +168,11 @@ function CatalogHome({
           onEditBook={(book) => setBookModal({ open: true, book })}
           onDeleteBook={(book) => setDeleteModal({ open: true, book })}
           isAuthenticated={isAuthenticated}
+          isAdmin={isAdmin}
+          apiConnected={apiConnected}
           onRequireAuth={handleRequireAuth}
           onResetFilters={handleResetFilters}
+          onRetryConnection={fetchBooks}
           onSeedDatabase={handleSeedDatabase}
           isSeeding={isSeeding}
         />
@@ -191,7 +196,7 @@ function CatalogHome({
 function FolioVerseContent() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
   const { addToCart, isCartOpen, toastMessage } = useCart();
 
   // Books state
@@ -343,7 +348,13 @@ function FolioVerseContent() {
       await fetchBooks();
     } catch (err) {
       console.error('Failed to seed database:', err);
-      addToast('Failed to seed database. Check your backend status.', 'error', 'Seeding Error');
+      const errMsg =
+        err.response?.status === 403
+          ? 'Only Store Administrators can seed the database in production. Please sign in as admin first.'
+          : err.response?.data?.message ||
+            err.response?.data?.error ||
+            'Failed to seed database. Check your backend status.';
+      addToast(errMsg, 'error', 'Seeding Error');
     } finally {
       setIsSeeding(false);
     }
@@ -417,6 +428,8 @@ function FolioVerseContent() {
                 setBookModal={setBookModal}
                 setDeleteModal={setDeleteModal}
                 isAuthenticated={isAuthenticated}
+                isAdmin={isAdmin}
+                apiConnected={apiConnected}
                 handleRequireAuth={handleRequireAuth}
                 handleSeedDatabase={handleSeedDatabase}
                 isSeeding={isSeeding}

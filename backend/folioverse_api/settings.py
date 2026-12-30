@@ -210,12 +210,15 @@ AUTH_TOKEN_TTL_DAYS = int(os.getenv('AUTH_TOKEN_TTL_DAYS', 7))
 # -----------------------------------------------------------------------------
 REDIS_URL = os.getenv('REDIS_URL', '').strip()
 if REDIS_URL and not is_test_run:
+    DJANGO_REDIS_IGNORE_EXCEPTIONS = True
+    DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
     CACHES = {
         'default': {
             'BACKEND': 'django_redis.cache.RedisCache',
             'LOCATION': REDIS_URL,
             'OPTIONS': {
                 'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'IGNORE_EXCEPTIONS': True,
                 'CONNECTION_POOL_KWARGS': {
                     'max_connections': 100,
                     'retry_on_timeout': True,

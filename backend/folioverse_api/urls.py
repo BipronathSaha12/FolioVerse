@@ -3,12 +3,13 @@ from django.urls import path, include
 from django.db import connection
 from django.core.cache import cache
 from rest_framework.response import Response
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
+@throttle_classes([])
 def health_check_api(request):
     """
     Production Liveness and Readiness Probe for Render/Vercel/Kubernetes.

@@ -1197,3 +1197,17 @@ class BookStoreAPITests(TestCase):
         seller_ids = [o['id'] for o in seller_orders.data.get('results', seller_orders.data)]
         self.assertIn(ord_both.id, seller_ids)
 
+    def test_seed_database_requires_admin_when_debug_false(self):
+        """
+        Verify /api/seed-database/ rejects non-admin callers in production (DEBUG=False) with 403.
+        """
+        from django.test import override_settings
+        with override_settings(DEBUG=False):
+            self.client.credentials()
+            anon_res = self.client.post('/api/seed-database/')
+            self.assertIn(anon_res.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN])
+
+            self.client.credentials(HTTP_AUTHORIZATION=f'Token {self.token.key}')
+            buyer_res = self.client.post('/api/seed-database/')
+            self.assertEqual(buyer_res.status_code, status.HTTP_403_FORBIDDEN)
+

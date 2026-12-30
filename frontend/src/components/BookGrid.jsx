@@ -10,8 +10,11 @@ export const BookGrid = ({
   onEditBook,
   onDeleteBook,
   isAuthenticated,
+  isAdmin = false,
+  apiConnected = true,
   onRequireAuth,
   onResetFilters,
+  onRetryConnection,
   onSeedDatabase,
   isSeeding,
 }) => {
@@ -41,6 +44,32 @@ export const BookGrid = ({
   }
 
   if (!books || books.length === 0) {
+    if (!apiConnected) {
+      return (
+        <div className="glass-panel py-14 sm:py-20 px-6 text-center rounded-3xl border border-rose-500/30 my-8">
+          <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-400 mb-4 shadow-lg">
+            <BookX className="w-8 h-8" />
+          </div>
+          <h3 className="text-xl font-bold text-white">Backend API Unavailable</h3>
+          <p className="text-xs sm:text-sm text-slate-400 mt-2 max-w-md mx-auto leading-relaxed">
+            Unable to load books from the backend server right now. If the Render server is waking up from sleep or recovering, click Retry Connection.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {onRetryConnection && (
+              <button
+                type="button"
+                onClick={onRetryConnection}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 rounded-xl transition-all shadow-lg active:scale-95"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Retry Connection</span>
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="glass-panel py-14 sm:py-20 px-6 text-center rounded-3xl border border-slate-800 my-8">
         <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-slate-500 mb-4 shadow-lg">
@@ -48,7 +77,7 @@ export const BookGrid = ({
         </div>
         <h3 className="text-xl font-bold text-white">No Books Found in Catalog</h3>
         <p className="text-xs sm:text-sm text-slate-400 mt-2 max-w-md mx-auto leading-relaxed">
-          No books matched your active search query, category, or subcategory filter, or your cloud database is waiting to be populated.
+          No books matched your active search query, category, or subcategory filter.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
@@ -60,7 +89,7 @@ export const BookGrid = ({
             <span>Reset Filters</span>
           </button>
 
-          {onSeedDatabase && (
+          {isAdmin && onSeedDatabase && (
             <button
               type="button"
               onClick={onSeedDatabase}
