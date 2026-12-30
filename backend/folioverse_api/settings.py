@@ -208,7 +208,16 @@ AUTH_TOKEN_TTL_DAYS = int(os.getenv('AUTH_TOKEN_TTL_DAYS', 7))
 # -----------------------------------------------------------------------------
 # Cache Configuration (Redis with LocMem fallback)
 # -----------------------------------------------------------------------------
-REDIS_URL = os.getenv('REDIS_URL', '').strip()
+RAW_REDIS_URL = os.getenv('REDIS_URL', '').strip().strip('"').strip("'")
+HAS_VALID_REDIS_SCHEME = RAW_REDIS_URL.startswith(('redis://', 'rediss://', 'unix://'))
+REDIS_URL = RAW_REDIS_URL if HAS_VALID_REDIS_SCHEME else ''
+
+if RAW_REDIS_URL and not HAS_VALID_REDIS_SCHEME and not is_test_run:
+    logging.getLogger('folioverse.security').warning(
+        "REDIS_URL has an invalid scheme (expected redis://, rediss://, or unix://). "
+        "Falling back to per-process LocMemCache."
+    )
+
 if REDIS_URL and not is_test_run:
     DJANGO_REDIS_IGNORE_EXCEPTIONS = True
     DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
