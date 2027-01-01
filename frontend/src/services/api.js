@@ -30,16 +30,31 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for unified error formatting
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const MAX_GET_RETRIES = 2;
+
+// Response interceptor with automatic cold-start retry for idempotent GET requests
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response) {
-      // Check for Throttling (HTTP 429)
-      if (error.response.status === 429) {
-        const detail = error.response.data?.detail || 'Request was throttled. Expected available in a few seconds.';
-        console.warn('API Throttled:', detail);
+  async (error) => {
+    const config = error.config;
+    const method = (config?.method || '').toLowerCase();
+    const status = error.response?.status;
+    const isRetryable =
+      !error.response || error.code === 'ECONNABORTED' || RETRYABLE_STATUSES.has(status);
+
+    if (config && method === 'get' && isRetryable) {
+      config._retryCount = (config._retryCount || 0) + 1;
+      if (config._retryCount <= MAX_GET_RETRIES) {
+        const delayMs = config._retryCount * 2000;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return api(config);
       }
+    }
+
+    if (error.response && error.response.status === 429) {
+      const detail = error.response.data?.detail || 'Request was throttled. Expected available in a few seconds.';
+      console.warn('API Throttled:', detail);
     }
     return Promise.reject(error);
   }

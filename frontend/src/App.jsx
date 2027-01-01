@@ -256,6 +256,16 @@ function FolioVerseContent() {
   // Fetch books from Django REST Framework (10 items per page)
   const fetchBooks = useCallback(async () => {
     setLoading(true);
+    let wakeHintTimer = null;
+    if (!import.meta.env.DEV) {
+      wakeHintTimer = setTimeout(() => {
+        addToast(
+          'Waking up backend server on Render (first load can take 20–40 seconds)...',
+          'info',
+          'Connecting to Server'
+        );
+      }, 4500);
+    }
     try {
       const params = {
         page: currentPage,
@@ -311,6 +321,7 @@ function FolioVerseContent() {
         );
       }
     } finally {
+      if (wakeHintTimer) clearTimeout(wakeHintTimer);
       setLoading(false);
     }
   }, [currentPage, debouncedSearch, categoryFilter, subcategoryFilter, inStockOnly, ordering, addToast]);

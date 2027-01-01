@@ -4,7 +4,7 @@ services:
     runtime: python
     rootDir: backend
     buildCommand: bash build.sh
-    startCommand: gunicorn folioverse_api.wsgi:application --bind 0.0.0.0:$PORT
+    startCommand: gunicorn folioverse_api.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 90 --preload
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.7
@@ -15,7 +15,7 @@ services:
       - key: ALLOWED_HOSTS
         value: ".onrender.com,localhost,127.0.0.1"
       - key: CORS_ALLOWED_ORIGINS
-        value: "https://folio-verse-three.vercel.app"
+        value: "https://folio-verse-three.vercel.app,https://folioverse.pages.dev"
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_REPLICA_URL

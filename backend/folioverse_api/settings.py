@@ -291,6 +291,7 @@ elif DEBUG:
 else:
     CORS_ALLOWED_ORIGINS = [
         'https://folio-verse-three.vercel.app',
+        'https://folioverse.pages.dev',
     ]
 
 # Explicit opt-in regex origins only via environment variable (no broad *.vercel.app / *.onrender.com wildcards)
