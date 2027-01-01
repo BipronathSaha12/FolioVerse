@@ -62,23 +62,25 @@ class AccountsAPITests(TestCase):
         response = self.client.post(self.login_url, payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_register_seller_explicit_role(self):
+    def test_public_register_enforces_buyer_role_single_vendor(self):
         """
-        Test registering with explicit role='seller' persists to UserProfile schema.
+        Single-vendor security invariant: public POST /api/register/ always assigns role='buyer'
+        even if a client attempts to pass role='seller' or 'admin'.
         """
         payload = {
-            "username": "artisan_books",
-            "email": "artisan@example.com",
-            "password": "sellerpassword123",
-            "password_confirm": "sellerpassword123",
+            "username": "public_shopper",
+            "email": "shopper@example.com",
+            "password": "buyerpassword123",
+            "password_confirm": "buyerpassword123",
             "role": "seller"
         }
         response = self.client.post(self.register_url, payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data['user']['role'], 'seller')
-        user = User.objects.get(username="artisan_books")
+        self.assertEqual(response.data['user']['role'], 'buyer')
+        user = User.objects.get(username="public_shopper")
         self.assertTrue(hasattr(user, 'profile'))
-        self.assertEqual(user.profile.role, 'seller')
+        self.assertEqual(user.profile.role, 'buyer')
+        self.assertFalse(user.is_staff)
 
     def test_profile_returns_authoritative_role(self):
         """

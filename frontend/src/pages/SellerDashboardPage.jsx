@@ -1,24 +1,26 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SellerDashboardModal } from '../components/SellerDashboardModal';
+import { AdminDashboardModal } from '../components/AdminDashboardModal';
 import { SeoHead } from '../components/SeoHead';
 
-export const SellerDashboardPage = ({ onOpenAddBook, onEditBook, onRefreshCatalog }) => {
+export const SellerDashboardPage = ({ onOpenAddBook, onEditBook, onDeleteBook, onRefreshCatalog }) => {
   const navigate = useNavigate();
 
+  // Single-vendor store: Seller and Store Administrator share the unified Store Operations Dashboard
   return (
     <>
       <SeoHead
-        title="Seller Portal | FolioVerse Bookshop"
-        description="Manage your FolioVerse catalog listings and sales analytics."
-        canonicalPath="/dashboard/seller"
+        title="Store Operations Dashboard | FolioVerse Bookshop"
+        description="FolioVerse store management, inventory control, and payment verification panel."
+        canonicalPath="/dashboard/admin"
         robots="noindex, nofollow"
       />
-      <SellerDashboardModal
+      <AdminDashboardModal
         isOpen={true}
         onClose={() => navigate('/')}
         onOpenAddBook={onOpenAddBook}
         onEditBook={onEditBook}
+        onDeleteBook={onDeleteBook}
         onRefreshCatalog={onRefreshCatalog}
       />
     </>

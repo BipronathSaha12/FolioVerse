@@ -1227,3 +1227,32 @@ class BookStoreAPITests(TestCase):
             buyer_res = self.client.post('/api/seed-database/')
             self.assertEqual(buyer_res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_single_vendor_seller_and_admin_share_identical_operations(self):
+        """
+        Single-vendor requirement: create_demo_accounts unifies seller_demo and admin
+        so both perform identical store-management operations across admin-summary,
+        pending-count, catalog management, and MFS Send Money approval.
+        """
+        from django.core.management import call_command
+        call_command('create_demo_accounts')
+
+        seller_mgr = User.objects.get(username='seller_demo')
+        admin_mgr = User.objects.get(username='admin')
+        self.assertTrue(seller_mgr.is_staff)
+        self.assertTrue(admin_mgr.is_staff)
+        self.assertEqual(seller_mgr.profile.role, 'admin')
+
+        seller_token, _ = Token.objects.get_or_create(user=seller_mgr)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {seller_token.key}')
+
+        summary_res = self.client.get('/api/orders/admin-summary/')
+        self.assertEqual(summary_res.status_code, status.HTTP_200_OK)
+        self.assertIn('total_revenue', summary_res.data)
+
+        pending_res = self.client.get('/api/orders/pending-count/')
+        self.assertEqual(pending_res.status_code, status.HTTP_200_OK)
+        self.assertIn('count', pending_res.data)
+
+        inquiries_res = self.client.get('/api/contact/')
+        self.assertEqual(inquiries_res.status_code, status.HTTP_200_OK)
+

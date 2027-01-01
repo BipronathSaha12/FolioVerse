@@ -18,8 +18,8 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await authService.getProfile();
           const profileData = res.data;
-          // Authoritative role directly from backend database schema (no username guessing)
-          const authoritativeRole = profileData.role || (profileData.is_staff || profileData.is_superuser ? 'admin' : 'buyer');
+          const rawRole = profileData.role || (profileData.is_staff || profileData.is_superuser ? 'admin' : 'buyer');
+          const authoritativeRole = (rawRole === 'seller' || profileData.is_staff || profileData.is_superuser) ? 'admin' : rawRole;
           const enrichedUser = { ...profileData, role: authoritativeRole };
           setUser(enrichedUser);
           localStorage.setItem('folioverse_user', JSON.stringify(enrichedUser));
@@ -38,8 +38,8 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     const res = await authService.login({ username, password });
     const { token: newToken, user: userData } = res.data;
-    // Database-backed authoritative role
-    const authoritativeRole = userData.role || (userData.is_staff || userData.is_superuser ? 'admin' : 'buyer');
+    const rawRole = userData.role || (userData.is_staff || userData.is_superuser ? 'admin' : 'buyer');
+    const authoritativeRole = (rawRole === 'seller' || userData.is_staff || userData.is_superuser) ? 'admin' : rawRole;
     const enrichedUser = { ...userData, role: authoritativeRole };
     setToken(newToken);
     setUser(enrichedUser);
@@ -49,16 +49,15 @@ export const AuthProvider = ({ children }) => {
     return res.data;
   };
 
-  const register = async (username, email, password, passwordConfirm, role = 'buyer') => {
+  const register = async (username, email, password, passwordConfirm) => {
     const res = await authService.register({
       username,
       email,
       password,
       password_confirm: passwordConfirm,
-      role, // Pass explicit role to the database backend
     });
     const { token: newToken, user: userData } = res.data;
-    const authoritativeRole = userData.role || role;
+    const authoritativeRole = userData.role || 'buyer';
     const enrichedUser = { ...userData, role: authoritativeRole };
     setToken(newToken);
     setUser(enrichedUser);
@@ -84,11 +83,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Strictly database-enforced RBAC (zero username guessing)
-  const isAdmin = Boolean(user?.role === 'admin' || user?.is_staff || user?.is_superuser);
-  const isSeller = Boolean(user?.role === 'seller');
-  const isBuyer = Boolean(user?.role === 'buyer' || (!isAdmin && !isSeller));
-  const canManageBooks = Boolean(isAdmin || isSeller);
+  // Single-vendor RBAC: Seller and Admin operate identically as Store Managers
+  const isAdmin = Boolean(
+    user?.role === 'admin' ||
+    user?.role === 'seller' ||
+    user?.is_staff ||
+    user?.is_superuser
+  );
+  const isSeller = isAdmin;
+  const isBuyer = Boolean(!isAdmin);
+  const canManageBooks = isAdmin;
 
   return (
     <AuthContext.Provider

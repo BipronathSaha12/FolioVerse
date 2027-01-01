@@ -33,9 +33,9 @@ class Command(BaseCommand):
                 "username": "seller_demo",
                 "email": "seller@folioverse.com",
                 "password": "seller12345",
-                "is_staff": False,
+                "is_staff": True,
                 "is_superuser": False,
-                "role": "Book Seller",
+                "role": "Store Manager (Seller/Admin)",
             },
         ]
 
@@ -56,11 +56,9 @@ class Command(BaseCommand):
             user.email = acc["email"]
             user.save()
 
-            # Assign explicit, authoritative database role
+            # Assign explicit, authoritative database role (single-vendor merges Seller & Admin)
             profile, _ = UserProfile.objects.get_or_create(user=user)
-            if acc["username"] == "seller_demo":
-                profile.role = UserProfile.Role.SELLER
-            elif acc["username"] == "admin":
+            if acc["username"] in ("admin", "seller_demo"):
                 profile.role = UserProfile.Role.ADMIN
             else:
                 profile.role = UserProfile.Role.BUYER

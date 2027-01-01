@@ -3,6 +3,7 @@ import { BookOpen, PlusCircle } from 'lucide-react';
 
 export const HeroSection = ({
   totalBooks,
+  canManageBooks = false,
   onOpenSellBook,
 }) => {
   return (
@@ -11,7 +12,7 @@ export const HeroSection = ({
       className="relative overflow-hidden bg-[#f5f3ee] border border-[#e5e2da] rounded-md px-6 py-7 sm:px-9 sm:py-8 mb-6"
     >
       <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-        {/* Left: Booklab Promotional Typography */}
+        {/* Left: Booklab Promotional Typography (Single-Vendor Storefront) */}
         <div className="max-w-xl text-center md:text-left">
           <div className="text-xl sm:text-2xl font-bold text-[#b93f0a] tracking-tight">
             {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books In Stock
@@ -20,10 +21,10 @@ export const HeroSection = ({
             id="hero-heading"
             className="text-2xl sm:text-3xl font-light text-[#222222] tracking-tight mt-1 leading-snug"
           >
-            Best Book Collection &amp; Literary Marketplace
+            Best Book Collection &amp; Online Bookshop
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-[#4a4a4a] leading-relaxed">
-            Explore curated Bengali &amp; English Literature, Science, Technology, Fiction, and Music editions.
+            Explore verified Bengali &amp; English Literature, Science, Technology, Fiction, and Music editions.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
@@ -34,14 +35,16 @@ export const HeroSection = ({
               <BookOpen className="w-3.5 h-3.5" />
               <span>Browse Collection</span>
             </a>
-            <button
-              type="button"
-              onClick={onOpenSellBook}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#1e1e1e] bg-white hover:bg-[#fff5ef] hover:text-[#b93f0a] border border-[#d9d9d9] hover:border-[#b93f0a] rounded-sm transition-colors"
-            >
-              <PlusCircle className="w-3.5 h-3.5 text-[#b93f0a]" />
-              <span>List a Book</span>
-            </button>
+            {canManageBooks && onOpenSellBook && (
+              <button
+                type="button"
+                onClick={onOpenSellBook}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#1e1e1e] bg-white hover:bg-[#fff5ef] hover:text-[#b93f0a] border border-[#d9d9d9] hover:border-[#b93f0a] rounded-sm transition-colors"
+              >
+                <PlusCircle className="w-3.5 h-3.5 text-[#b93f0a]" />
+                <span>Add New Book</span>
+              </button>
+            )}
           </div>
         </div>
 

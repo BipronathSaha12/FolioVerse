@@ -3,7 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { orderService } from '../services/api';
-import folioverseLogo from '../assets/projects/folioverse_logo.webp';
 import {
   BookOpen,
   PlusCircle,
@@ -17,7 +16,6 @@ import {
   CheckCircle2,
   Mail,
   Shield,
-  Store,
   Search,
   User,
 } from 'lucide-react';
@@ -37,7 +35,7 @@ export const Navbar = ({
   searchQuery = '',
   onSearchChange,
 }) => {
-  const { user, isAuthenticated, isAdmin, isSeller, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, canManageBooks, logout } = useAuth();
   const { totalItems, subtotal, openCart } = useCart();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -162,19 +160,19 @@ export const Navbar = ({
             </div>
           </div>
 
-          {/* Center / Mobile-Left: FolioVerse Brand */}
+          {/* Center / Mobile-Left: FolioVerse Brand (Unified Logo Matching Tab Favicon) */}
           <Link
             to="/"
             className="flex items-center gap-2.5 group focus:outline-none rounded-lg p-1 shrink-0"
           >
-            <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-lg overflow-hidden border border-[#e5e5e5] shrink-0">
+            <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-lg overflow-hidden shrink-0">
               <img
-                src={folioverseLogo}
+                src="/favicon.svg?v=2"
                 alt="FolioVerse Bookshop Logo"
                 width={40}
                 height={40}
                 decoding="async"
-                className="w-full h-full object-cover object-[center_35%]"
+                className="w-full h-full object-contain"
               />
             </div>
             <div className="flex items-baseline gap-1.5">
@@ -192,12 +190,12 @@ export const Navbar = ({
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
                 <button
-                  onClick={isAdmin ? onOpenDashboard : isSeller ? onOpenSellerDashboard : onOpenBuyerDashboard}
+                  onClick={isAdmin ? onOpenDashboard : onOpenBuyerDashboard}
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md hover:bg-[#fff5ef] transition-colors text-left"
-                  title={isAdmin ? 'Open Admin Dashboard' : isSeller ? 'Open Seller Portal' : 'Open Buyer Dashboard'}
+                  title={isAdmin ? 'Open Store Admin Dashboard' : 'Open Buyer Dashboard'}
                 >
                   <div className="w-8 h-8 rounded-full bg-[#fff3ec] text-[#b93f0a] flex items-center justify-center shrink-0">
-                    {isAdmin ? <Shield className="w-4 h-4" /> : isSeller ? <Store className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                    {isAdmin ? <Shield className="w-4 h-4" /> : <User className="w-4 h-4" />}
                   </div>
                   <div className="leading-tight">
                     <div className="text-xs font-bold text-[#1e1e1e] truncate max-w-[110px]">
@@ -205,7 +203,7 @@ export const Navbar = ({
                     </div>
                     <div className="text-[11px] text-[#b93f0a] font-semibold flex items-center gap-1">
                       <CheckCircle2 className="w-2.5 h-2.5" />
-                      <span>{isAdmin ? 'Admin' : isSeller ? 'Seller' : 'Buyer'}</span>
+                      <span>{isAdmin ? 'Store Admin' : 'Buyer'}</span>
                     </div>
                   </div>
                 </button>
@@ -280,13 +278,15 @@ export const Navbar = ({
               )}
             </button>
 
-            <button
-              onClick={onOpenSellBook}
-              className="btn-orange-cta flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-sm transition-colors"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Sell</span>
-            </button>
+            {canManageBooks && (
+              <button
+                onClick={onOpenSellBook}
+                className="btn-orange-cta flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-sm transition-colors"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
+            )}
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -429,25 +429,24 @@ export const Navbar = ({
                 )}
               </div>
 
-              <button
-                onClick={onOpenSellBook}
-                className="booklab-nav-link px-3.5 py-2 text-xs font-bold tracking-wide rounded-sm transition-colors"
-              >
-                Sell a Book
-              </button>
+              {canManageBooks && (
+                <button
+                  onClick={onOpenSellBook}
+                  className="booklab-nav-link px-3.5 py-2 text-xs font-bold tracking-wide rounded-sm transition-colors"
+                >
+                  Add Book
+                </button>
+              )}
 
               {isAuthenticated && (
                 <button
                   onClick={() => {
                     if (isAdmin) navigate('/dashboard/admin');
-                    else if (isSeller) navigate('/dashboard/seller');
                     else navigate('/dashboard/buyer');
                   }}
                   className="booklab-nav-link flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold tracking-wide rounded-sm transition-colors"
                 >
-                  <span>
-                    {isAdmin ? 'Admin Dashboard' : isSeller ? 'Seller Dashboard' : 'Buyer Dashboard'}
-                  </span>
+                  <span>{isAdmin ? 'Store Dashboard' : 'Buyer Dashboard'}</span>
                   {isAdmin && pendingApprovalCount > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full bg-white text-[#b93f0a] text-[10px] font-black leading-none">
                       {pendingApprovalCount}
@@ -538,9 +537,6 @@ export const Navbar = ({
                     if (isAdmin) {
                       navigate('/dashboard/admin');
                       if (onOpenDashboard) onOpenDashboard();
-                    } else if (isSeller) {
-                      navigate('/dashboard/seller');
-                      if (onOpenSellerDashboard) onOpenSellerDashboard();
                     } else {
                       navigate('/dashboard/buyer');
                       if (onOpenBuyerDashboard) onOpenBuyerDashboard();
@@ -548,8 +544,8 @@ export const Navbar = ({
                   }}
                   className="w-full flex items-center justify-center gap-2 p-2.5 rounded-md bg-[#fff5ef] border border-[#d97a4a] text-[#b93f0a] font-bold text-xs"
                 >
-                  {isAdmin ? <Shield className="w-4 h-4" /> : isSeller ? <Store className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
-                  <span>{isAdmin ? 'Admin Dashboard' : isSeller ? 'Seller Dashboard' : 'Buyer Dashboard'}</span>
+                  {isAdmin ? <Shield className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+                  <span>{isAdmin ? 'Store Admin Dashboard' : 'Buyer Dashboard'}</span>
                 </button>
               )}
 

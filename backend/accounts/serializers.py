@@ -25,11 +25,10 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, min_length=8, style={'input_type': 'password'})
     password_confirm = serializers.CharField(write_only=True, required=False, style={'input_type': 'password'})
     email = serializers.EmailField(required=True)
-    role = serializers.ChoiceField(choices=['buyer', 'seller'], default='buyer', required=False)
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'password', 'password_confirm', 'role']
+        fields = ['id', 'username', 'email', 'password', 'password_confirm']
         extra_kwargs = {
             'username': {'required': True},
         }
@@ -52,21 +51,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        role = validated_data.pop('role', 'buyer')
         validated_data.pop('password_confirm', None)
         user = User.objects.create_user(
             username=validated_data['username'],
             email=validated_data['email'],
             password=validated_data['password']
         )
-        # Assign explicit role to the user profile
+        # Single-vendor security policy: public registration always provisions a Customer (buyer) profile.
         profile, _ = UserProfile.objects.get_or_create(user=user)
-        profile.role = str(role).lower()
+        profile.role = UserProfile.Role.BUYER
         profile.save()
         user.profile = profile
 
-        # Create token automatically for the newly registered user
-        token, _ = Token.objects.get_or_create(user=user)
+        # Create token automatically for the newly registered customer
+        Token.objects.get_or_create(user=user)
         return user
 
 

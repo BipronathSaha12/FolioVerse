@@ -290,13 +290,13 @@ export const AdminDashboardModal = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-black text-white">Store Admin Dashboard</h2>
+                  <h2 className="text-lg sm:text-xl font-black text-white">Store Operations Dashboard</h2>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Live DB
+                    Single-Vendor Live DB
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">
-                  Catalog monitoring, inventory stock controls, and order tracking
+                  Unified seller &amp; admin catalog management, inventory controls, and payment verification
                 </p>
               </div>
             </div>
@@ -490,13 +490,13 @@ export const AdminDashboardModal = ({
 
                                 <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
                                   <div className="flex items-center justify-between text-slate-400 mb-1">
-                                    <span className="text-[11px] font-bold text-purple-300 uppercase">Verified Sellers</span>
+                                    <span className="text-[11px] font-bold text-purple-300 uppercase">Store Operations</span>
                                     <Shield className="w-4 h-4 text-purple-400" />
                                   </div>
                                   <div className="text-xl sm:text-2xl font-black text-purple-400">
-                                    {adminSummary ? adminSummary.total_sellers : 1}
+                                    Single Store
                                   </div>
-                                  <div className="text-[11px] text-slate-400 mt-0.5">Authorized store sellers</div>
+                                  <div className="text-[11px] text-slate-400 mt-0.5">Unified Seller &amp; Admin Panel</div>
                                 </div>
                               </div>
 

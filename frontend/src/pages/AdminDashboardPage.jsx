@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { AdminDashboardModal } from '../components/AdminDashboardModal';
 import { SeoHead } from '../components/SeoHead';
 
-export const AdminDashboardPage = ({ onOpenAddBook, onEditBook, onRefreshCatalog }) => {
+export const AdminDashboardPage = ({ onOpenAddBook, onEditBook, onDeleteBook, onRefreshCatalog }) => {
   const navigate = useNavigate();
 
   return (
     <>
       <SeoHead
-        title="Admin Operations | FolioVerse Bookshop"
-        description="FolioVerse store administration and payment verification panel."
+        title="Store Operations Dashboard | FolioVerse Bookshop"
+        description="FolioVerse store management, inventory control, and payment verification panel."
         canonicalPath="/dashboard/admin"
         robots="noindex, nofollow"
       />
@@ -19,6 +19,7 @@ export const AdminDashboardPage = ({ onOpenAddBook, onEditBook, onRefreshCatalog
         onClose={() => navigate('/')}
         onOpenAddBook={onOpenAddBook}
         onEditBook={onEditBook}
+        onDeleteBook={onDeleteBook}
         onRefreshCatalog={onRefreshCatalog}
       />
     </>

@@ -42,6 +42,7 @@ function RouteLoadingFallback() {
 
 function CatalogHome({
   totalBooks,
+  canManageBooks,
   setSellModalOpen,
   categoryFilter,
   setCategoryFilter,
@@ -204,6 +205,7 @@ function CatalogHome({
             {/* Booklab Promotional Banner */}
             <HeroSection
               totalBooks={totalBooks}
+              canManageBooks={canManageBooks}
               onOpenSellBook={() => setSellModalOpen(true)}
             />
 
@@ -311,7 +313,7 @@ function FolioVerseContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, canManageBooks } = useAuth();
   const { addToCart, isCartOpen, toastMessage } = useCart();
 
   // Books state
@@ -555,6 +557,7 @@ function FolioVerseContent() {
             element={
               <CatalogHome
                 totalBooks={totalBooks}
+                canManageBooks={canManageBooks}
                 setSellModalOpen={setSellModalOpen}
                 categoryFilter={categoryFilter}
                 setCategoryFilter={setCategoryFilter}
@@ -623,13 +626,14 @@ function FolioVerseContent() {
             }
           />
 
-          {/* Dedicated Seller Portal Route (/dashboard/seller) */}
+          {/* Unified Store Operations Dashboard Route (/dashboard/seller shares Store Admin panel) */}
           <Route
             path="/dashboard/seller"
             element={
               <SellerDashboardPage
                 onOpenAddBook={() => setSellModalOpen(true)}
                 onEditBook={(book) => setBookModal({ open: true, book })}
+                onDeleteBook={(book) => setDeleteModal({ open: true, book })}
                 onRefreshCatalog={fetchBooks}
               />
             }
