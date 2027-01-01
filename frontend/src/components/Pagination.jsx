@@ -64,13 +64,13 @@ export const Pagination = ({
   const visiblePages = getPageNumbers();
 
   return (
-    <div className="mt-8 sm:mt-10 pt-6 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-4">
+    <div className="mt-8 sm:mt-10 pt-6 border-t border-[#e5e5e5] flex flex-col md:flex-row items-center justify-between gap-4">
       {/* Information string */}
-      <div className="text-xs sm:text-sm text-slate-400 text-center md:text-left">
-        Showing <span className="font-bold text-white">{startItem}</span> to{' '}
-        <span className="font-bold text-white">{endItem}</span> of{' '}
-        <span className="font-bold text-white">{totalCount.toLocaleString()}</span> books{' '}
-        <span className="text-cyan-400 font-semibold">(10 per page)</span>
+      <div className="text-xs sm:text-sm text-[#595959] text-center md:text-left">
+        Showing <span className="font-bold text-[#1e1e1e]">{startItem}</span> to{' '}
+        <span className="font-bold text-[#1e1e1e]">{endItem}</span> of{' '}
+        <span className="font-bold text-[#1e1e1e]">{totalCount.toLocaleString()}</span> books{' '}
+        <span className="text-[#b93f0a] font-semibold">(10 per page)</span>
       </div>
 
       {/* Pagination Controls & Direct Jump */}
@@ -79,10 +79,10 @@ export const Pagination = ({
         <button
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
-          className={`p-2 rounded-xl border transition-all ${
+          className={`p-2 rounded-sm border transition-colors ${
             currentPage === 1
-              ? 'opacity-40 cursor-not-allowed border-slate-800 text-slate-600 bg-slate-950'
-              : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white'
+              ? 'opacity-40 cursor-not-allowed border-[#e5e5e5] text-[#595959] bg-[#f7f7f7]'
+              : 'border-[#dddddd] bg-white hover:bg-[#fff5ef] text-[#444444] hover:text-[#b93f0a] hover:border-[#b93f0a]'
           }`}
           title="First Page"
           aria-label="First Page"
@@ -94,10 +94,10 @@ export const Pagination = ({
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className={`flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
+          className={`flex items-center gap-1 px-3 py-2 rounded-sm text-xs font-semibold border transition-colors ${
             currentPage === 1
-              ? 'opacity-40 cursor-not-allowed border-slate-800 text-slate-600 bg-slate-950'
-              : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white'
+              ? 'opacity-40 cursor-not-allowed border-[#e5e5e5] text-[#595959] bg-[#f7f7f7]'
+              : 'border-[#dddddd] bg-white hover:bg-[#fff5ef] text-[#444444] hover:text-[#b93f0a] hover:border-[#b93f0a]'
           }`}
           aria-label="Previous Page"
         >
@@ -112,7 +112,7 @@ export const Pagination = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="w-7 text-center text-xs text-slate-400 font-bold select-none"
+                  className="w-7 text-center text-xs text-[#595959] font-bold select-none"
                 >
                   •••
                 </span>
@@ -143,10 +143,10 @@ export const Pagination = ({
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className={`flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
+          className={`flex items-center gap-1 px-3 py-2 rounded-sm text-xs font-semibold border transition-colors ${
             currentPage === totalPages
-              ? 'opacity-40 cursor-not-allowed border-slate-800 text-slate-600 bg-slate-950'
-              : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white'
+              ? 'opacity-40 cursor-not-allowed border-[#e5e5e5] text-[#595959] bg-[#f7f7f7]'
+              : 'border-[#dddddd] bg-white hover:bg-[#fff5ef] text-[#444444] hover:text-[#b93f0a] hover:border-[#b93f0a]'
           }`}
           aria-label="Next Page"
         >
@@ -158,10 +158,10 @@ export const Pagination = ({
         <button
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage === totalPages}
-          className={`p-2 rounded-xl border transition-all ${
+          className={`p-2 rounded-sm border transition-colors ${
             currentPage === totalPages
-              ? 'opacity-40 cursor-not-allowed border-slate-800 text-slate-600 bg-slate-950'
-              : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white'
+              ? 'opacity-40 cursor-not-allowed border-[#e5e5e5] text-[#595959] bg-[#f7f7f7]'
+              : 'border-[#dddddd] bg-white hover:bg-[#fff5ef] text-[#444444] hover:text-[#b93f0a] hover:border-[#b93f0a]'
           }`}
           title={`Last Page (${totalPages})`}
           aria-label="Last Page"
@@ -173,9 +173,9 @@ export const Pagination = ({
         {totalPages > 7 && (
           <form
             onSubmit={handleJumpSubmit}
-            className="flex items-center gap-1.5 ml-1 sm:ml-2 pl-2 sm:pl-3 border-l border-slate-800"
+            className="flex items-center gap-1.5 ml-1 sm:ml-2 pl-2 sm:pl-3 border-l border-[#e5e5e5]"
           >
-            <label htmlFor="jump-page-input" className="text-[11px] text-slate-300 font-medium hidden sm:inline cursor-pointer">
+            <label htmlFor="jump-page-input" className="text-[11px] text-[#4a4a4a] font-medium hidden sm:inline cursor-pointer">
               Go to:
             </label>
             <input
@@ -188,12 +188,12 @@ export const Pagination = ({
               value={jumpPage}
               onChange={(e) => setJumpPage(e.target.value)}
               placeholder={`${currentPage}`}
-              className="w-12 sm:w-14 px-2 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-center text-white focus:outline-none focus:border-cyan-500"
+              className="w-12 sm:w-14 px-2 py-1.5 bg-white border border-[#dddddd] rounded-sm text-xs text-center text-[#1e1e1e] focus:outline-none focus:border-[#b93f0a]"
             />
             <button
               type="submit"
               disabled={!jumpPage}
-              className="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 rounded-lg text-[11px] font-bold text-cyan-300 transition-colors"
+              className="px-2.5 py-1.5 bg-[#f7f7f7] hover:bg-[#fff5ef] border border-[#dddddd] hover:border-[#b93f0a] disabled:opacity-40 rounded-sm text-[11px] font-bold text-[#b93f0a] transition-colors"
             >
               Go
             </button>
