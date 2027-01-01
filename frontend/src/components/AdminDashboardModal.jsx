@@ -281,7 +281,7 @@ export const AdminDashboardModal = ({
         </button>
 
         {/* Dashboard Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 pr-10 sm:pr-12 border-b border-slate-800 shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-500 to-emerald-400 p-0.5 shadow-lg shadow-cyan-500/20 shrink-0">
                 <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
@@ -307,7 +307,7 @@ export const AdminDashboardModal = ({
                   onClose();
                   if (onOpenAddBook) onOpenAddBook();
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all active:scale-95"
+                className="btn-orange-cta flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-xs font-bold shadow-xs transition-colors"
               >
                 <PlusCircle className="w-4 h-4" />
                 <span>Add / Sell Book</span>
@@ -316,48 +316,48 @@ export const AdminDashboardModal = ({
           </div>
 
           {/* Navigation Tabs (Mobile Scrollable) */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-slate-800 text-xs font-semibold shrink-0">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-3 border-b border-[#e5e5e5] text-xs font-semibold shrink-0">
               <button
                 onClick={() => setActiveTab('overview')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 ${activeTab === 'overview'
-                    ? 'bg-cyan-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white bg-slate-950/60'
+                className={`px-3.5 py-1.5 rounded-sm border transition-colors shrink-0 ${activeTab === 'overview'
+                    ? 'btn-orange-cta border-[#b93f0a] font-bold shadow-2xs'
+                    : 'bg-[#f7f7f7] border-[#dddddd] text-[#333333] hover:bg-[#fff5ef] hover:text-[#111111] hover:border-[#d97a4a]'
               }`}
               >
-                Overview & Metrics
+                Overview &amp; Metrics
               </button>
               <button
                 onClick={() => setActiveTab('inventory')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 ${activeTab === 'inventory'
-                    ? 'bg-cyan-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white bg-slate-950/60'
+                className={`px-3.5 py-1.5 rounded-sm border transition-colors shrink-0 ${activeTab === 'inventory'
+                    ? 'btn-orange-cta border-[#b93f0a] font-bold shadow-2xs'
+                    : 'bg-[#f7f7f7] border-[#dddddd] text-[#333333] hover:bg-[#fff5ef] hover:text-[#111111] hover:border-[#d97a4a]'
               }`}
               >
                 Inventory Management ({totalBooksCount.toLocaleString()})
               </button>
               <button
                 onClick={() => setActiveTab('orders')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 flex items-center gap-1.5 ${activeTab === 'orders'
-                    ? 'bg-cyan-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white bg-slate-950/60'
+                className={`px-3.5 py-1.5 rounded-sm border transition-colors shrink-0 flex items-center gap-1.5 ${activeTab === 'orders'
+                    ? 'btn-orange-cta border-[#b93f0a] font-bold shadow-2xs'
+                    : 'bg-[#f7f7f7] border-[#dddddd] text-[#333333] hover:bg-[#fff5ef] hover:text-[#111111] hover:border-[#d97a4a]'
               }`}
               >
-                <span>Orders & Transactions</span>
+                <span>Orders &amp; Transactions</span>
                 {adminSummary?.pending_verifications_count > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black animate-pulse">
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#111111] text-[10px] font-black animate-pulse">
                     {adminSummary.pending_verifications_count}
                   </span>
                 )}
               </button>
               <button
                 onClick={() => setActiveTab('inquiries')}
-                className={`px-3.5 py-1.5 rounded-xl transition-all shrink-0 flex items-center gap-1.5 ${activeTab === 'inquiries'
-                    ? 'bg-cyan-600 text-white font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-white bg-slate-950/60'
+                className={`px-3.5 py-1.5 rounded-sm border transition-colors shrink-0 flex items-center gap-1.5 ${activeTab === 'inquiries'
+                    ? 'btn-orange-cta border-[#b93f0a] font-bold shadow-2xs'
+                    : 'bg-[#f7f7f7] border-[#dddddd] text-[#333333] hover:bg-[#fff5ef] hover:text-[#111111] hover:border-[#d97a4a]'
               }`}
               >
-                <Mail className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Messages & Inquiries ({inquiries.length})</span>
+                <Mail className="w-3.5 h-3.5" />
+                <span>Messages &amp; Inquiries ({inquiries.length})</span>
               </button>
             </div>
 

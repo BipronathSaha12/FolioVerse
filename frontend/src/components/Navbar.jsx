@@ -478,9 +478,9 @@ export const Navbar = ({
                 <button
                   type="submit"
                   aria-label="Search catalog"
-                  className="px-2.5 bg-[#111111] hover:bg-[#333333] text-white rounded-r-sm flex items-center justify-center transition-colors"
+                  className="btn-dark-cta px-3 rounded-r-sm flex items-center justify-center transition-colors shrink-0"
                 >
-                  <Search className="w-3.5 h-3.5 text-white" />
+                  <Search className="w-4 h-4" />
                 </button>
               </div>
             </form>

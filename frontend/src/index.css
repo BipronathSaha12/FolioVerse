@@ -39,39 +39,52 @@
 }
 
 /* ============================================================
-   BOOKLAB STOREFRONT THEME
-   Crisp #ffffff canvas, warm Terracotta Orange (#e35d1e) nav & accents,
-   Charcoal Black (#111111) Add To Cart CTAs, zero grey hover boxes.
+   BOOKLAB STOREFRONT THEME (WCAG AA + ZERO GREY SURFACES/HOVERS)
    ============================================================ */
-.bg-slate-950 {
-  background-color: var(--color-canvas) !important;
-}
-
+.bg-slate-950,
 .bg-slate-950\/95,
 .bg-slate-950\/90,
 .bg-slate-950\/85,
-.bg-slate-950\/80 {
-  background-color: rgba(255, 255, 255, 0.98) !important;
+.bg-slate-950\/80,
+.bg-slate-950\/70,
+.bg-slate-950\/60,
+.bg-slate-950\/50,
+.bg-slate-950\/40,
+.bg-slate-950\/30 {
+  background-color: #ffffff !important;
+}
+
+.bg-slate-950\/60,
+.bg-slate-950\/50,
+.bg-slate-950\/40 {
+  background-color: #fafafa !important;
 }
 
 /* Modal backdrop scrims stay cleanly dimmed */
+.fixed.inset-0.bg-slate-950\/90,
 .fixed.inset-0.bg-slate-950\/85,
-.fixed.inset-0.bg-slate-950\/80,
-.fixed.inset-0.bg-slate-950\/90 {
+.fixed.inset-0.bg-slate-950\/80 {
   background-color: rgba(17, 17, 17, 0.52) !important;
 }
 
 .bg-slate-900,
+.bg-slate-900\/95,
 .bg-slate-900\/90,
 .bg-slate-900\/80,
 .bg-slate-900\/60,
+.bg-slate-900\/50,
 .bg-slate-900\/40,
+.bg-slate-900\/30,
 .bg-slate-850 {
   background-color: var(--color-surface) !important;
 }
 
 .bg-slate-800,
-.bg-slate-800\/60 {
+.bg-slate-800\/80,
+.bg-slate-800\/60,
+.bg-slate-800\/50,
+.bg-slate-800\/40,
+.bg-slate-700 {
   background-color: var(--color-surface-soft) !important;
 }
 
@@ -81,13 +94,20 @@
 .bg-emerald-500\/15,
 .bg-emerald-500\/20,
 .bg-cyan-950\/80,
+.bg-cyan-950\/40,
 .bg-cyan-500\/10,
-.bg-cyan-500\/15 {
+.bg-cyan-500\/15,
+.bg-cyan-500\/20 {
   background-color: #fff3ec !important;
 }
 
+.bg-emerald-950\/40 {
+  background-color: #eef6f0 !important;
+}
+
 .bg-amber-500\/10,
-.bg-amber-500\/20 {
+.bg-amber-500\/20,
+.bg-amber-950\/40 {
   background-color: #fef3e2 !important;
 }
 
@@ -97,7 +117,8 @@
 }
 
 .bg-purple-500\/10,
-.bg-purple-500\/20 {
+.bg-purple-500\/20,
+.bg-purple-950\/40 {
   background-color: #f4effa !important;
 }
 
@@ -105,22 +126,23 @@
 .border-slate-800\/80,
 .border-slate-800\/60,
 .border-slate-700,
-.border-slate-700\/80 {
+.border-slate-700\/80,
+.border-slate-700\/60 {
   border-color: var(--color-border) !important;
 }
 
-/* Crisp Storefront Typography */
+/* Crisp Editorial Ink Typography */
 .text-white,
 .text-slate-100 {
   color: var(--color-ink) !important;
 }
 
 .text-slate-200 {
-  color: #333333 !important;
+  color: #2b2b2b !important;
 }
 
 .text-slate-300 {
-  color: var(--color-ink-secondary) !important;
+  color: #3f3f3f !important;
 }
 
 .text-slate-400,
@@ -143,7 +165,6 @@
   color: #ffffff !important;
 }
 
-/* Ensure search input inside orange navbar stays dark ink on crisp white */
 .booklab-nav-bar input {
   color: #1e1e1e !important;
 }
@@ -154,7 +175,7 @@
   color: #1e1e1e !important;
 }
 
-/* Solid CTA Buttons & Colored Badges keep pure white ink */
+/* Solid CTA Buttons & Colored Badges keep pure white ink and white SVG icons */
 .booklab-orange-bar,
 .btn-dark-cta,
 .btn-orange-cta,
@@ -163,9 +184,11 @@
 .bg-\[\#E2136E\],
 .bg-\[\#F7931E\],
 .bg-\[\#8C3494\],
+.bg-cyan-600,
 .bg-emerald-800,
 .bg-emerald-700,
 .bg-emerald-600,
+.bg-rose-600,
 .text-white.bg-emerald-500,
 .text-white.bg-emerald-600,
 .text-white.bg-emerald-700,
@@ -185,8 +208,23 @@ span.bg-emerald-700 {
   color: #ffffff !important;
 }
 
+.btn-dark-cta svg,
+.btn-orange-cta svg,
+.booklab-orange-bar svg,
+.booklab-nav-bar button svg,
+.bg-\[\#b93f0a\] svg,
+.bg-\[\#111111\] svg,
+.bg-cyan-600 svg,
+.bg-emerald-600 svg,
+.bg-rose-600 svg,
+[class*="bg-gradient-to-"].text-white svg {
+  color: #ffffff !important;
+}
+
+/* Re-theme legacy teal/cyan solid pills & CTAs inside modals cleanly */
 .booklab-orange-bar,
 .btn-orange-cta,
+.bg-cyan-600,
 .bg-emerald-800 {
   background-color: var(--color-primary) !important;
 }
@@ -196,7 +234,7 @@ span.bg-emerald-700 {
   color: #ffffff !important;
 }
 
-/* Accent Text Mappings -> Booklab Terracotta Orange & Supporting Tones */
+/* Accent Text Mappings (All >= 4.5:1 WCAG AA contrast on #ffffff and #fafafa) */
 .text-cyan-300,
 .text-cyan-400,
 .text-cyan-400\/90,
@@ -205,9 +243,17 @@ span.bg-emerald-700 {
   color: var(--color-primary) !important;
 }
 
+.text-teal-300,
+.text-teal-400 {
+  color: #165e33 !important;
+}
+
+.text-blue-300,
+.text-blue-400,
 .text-indigo-300,
-.text-indigo-400 {
-  color: #3b4b75 !important;
+.text-indigo-400,
+.text-indigo-400\/80 {
+  color: #2b4478 !important;
 }
 
 .text-amber-300,
@@ -217,7 +263,7 @@ span.bg-emerald-700 {
 
 .text-purple-300,
 .text-purple-400 {
-  color: #6b3fa0 !important;
+  color: #5f3494 !important;
 }
 
 .text-rose-300,
@@ -226,7 +272,9 @@ span.bg-emerald-700 {
 }
 
 /* ============================================================
-   WARM ORANGE-TINT & SOLID HOVER SYSTEM (ZERO GREY HOVERS)
+   CLEAN HOVER SYSTEM (HIGH CONTRAST, ZERO GREY OR FAINT TEXT)
+   Hovering light controls shifts surface cleanly to warm #fff5ef
+   with deep readable #111111 charcoal ink (17.4:1 contrast).
    ============================================================ */
 .hover\:bg-slate-900:hover,
 .hover\:bg-slate-850:hover,
@@ -242,7 +290,7 @@ span.bg-emerald-700 {
 .hover\:bg-emerald-500\/30:hover,
 .hover\:bg-emerald-950\/40:hover {
   background-color: var(--color-hover-warm) !important;
-  color: var(--color-primary) !important;
+  color: #111111 !important;
   border-color: var(--color-hover-border) !important;
 }
 
@@ -250,23 +298,23 @@ span.bg-emerald-700 {
 .hover\:bg-purple-500\/30:hover,
 .hover\:bg-purple-950\/40:hover {
   background-color: #f3effa !important;
-  color: #5b3391 !important;
+  color: #3d2163 !important;
 }
 
 .hover\:bg-amber-950\/40:hover,
 .hover\:bg-amber-50:hover {
   background-color: #fff3e3 !important;
-  color: #b45309 !important;
+  color: #7c3504 !important;
 }
 
 .hover\:bg-rose-500\/10:hover,
 .hover\:bg-rose-500\/20:hover {
   background-color: #fde8e8 !important;
-  color: #be123c !important;
+  color: #9f1239 !important;
   border-color: #f3b5b5 !important;
 }
 
-/* Solid Buttons smoothly transition to deeper Orange with crisp white ink */
+/* Solid CTA hover states always preserve crisp white text */
 .btn-dark-cta:hover {
   background-color: var(--color-primary) !important;
   color: #ffffff !important;
@@ -277,13 +325,15 @@ span.bg-emerald-700 {
 .hover\:bg-emerald-500:hover,
 .hover\:bg-cyan-500:hover,
 .hover\:bg-indigo-500:hover,
-.bg-emerald-800:hover {
+.bg-emerald-800:hover,
+.bg-cyan-600:hover {
   background-color: var(--color-primary-hover) !important;
   color: #ffffff !important;
 }
 
+/* Light-surface hover:text-white shifts cleanly to crisp #111111 (never faint orange on grey) */
 .hover\:text-white:hover {
-  color: var(--color-primary) !important;
+  color: #111111 !important;
 }
 
 .booklab-nav-bar a:hover,
@@ -293,6 +343,7 @@ span.bg-emerald-700 {
 .btn-orange-cta:hover,
 .bg-\[\#b93f0a\]:hover,
 .hover\:bg-\[\#b93f0a\]:hover,
+.bg-cyan-600:hover,
 .bg-emerald-800:hover,
 .bg-emerald-700:hover,
 .bg-emerald-600:hover,
@@ -403,7 +454,7 @@ textarea::placeholder {
   background: #ffffff !important;
   border-color: var(--color-primary) !important;
   transform: translateY(-2px);
-  box-shadow: 0 10px 22px -8px rgba(227, 93, 30, 0.16);
+  box-shadow: 0 10px 22px -8px rgba(185, 63, 10, 0.16);
 }
 
 /* Mobile no-scrollbar utility */
