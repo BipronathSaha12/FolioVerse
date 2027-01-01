@@ -274,13 +274,23 @@ CELERY_BEAT_SCHEDULE = {
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 
+PRIMARY_PRODUCTION_ORIGINS = [
+    'https://folio-verse-three.vercel.app',
+    'https://folioverse.bipronathsaha.workers.dev',
+    'https://folioverse.pages.dev',
+]
+
 cors_allowed_env = (os.getenv('CORS_ALLOWED_ORIGINS', '') or os.getenv('CORS_ALLOWED_ORIGIN', '')).strip()
 if cors_allowed_env:
-    CORS_ALLOWED_ORIGINS = [
+    env_origins = [
         origin.strip().rstrip('/')
         for origin in cors_allowed_env.split(',')
         if origin.strip().rstrip('/')
     ]
+    if DEBUG:
+        CORS_ALLOWED_ORIGINS = env_origins
+    else:
+        CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*PRIMARY_PRODUCTION_ORIGINS, *env_origins]))
 elif DEBUG:
     CORS_ALLOWED_ORIGINS = [
         'http://localhost:5173',
@@ -289,11 +299,7 @@ elif DEBUG:
         'http://127.0.0.1:3000',
     ]
 else:
-    CORS_ALLOWED_ORIGINS = [
-        'https://folio-verse-three.vercel.app',
-        'https://folioverse.bipronathsaha.workers.dev',
-        'https://folioverse.pages.dev',
-    ]
+    CORS_ALLOWED_ORIGINS = list(PRIMARY_PRODUCTION_ORIGINS)
 
 # Explicit opt-in regex origins only via environment variable (no broad *.vercel.app / *.onrender.com wildcards)
 cors_regex_env = os.getenv('CORS_ALLOWED_ORIGIN_REGEXES', '').strip()
