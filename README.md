@@ -104,10 +104,10 @@ Unified executive portal powered by `/api/orders/admin-summary/` and `/api/order
 FolioVerse/
 ├── .github/workflows/security-audit.yml    # Automated pip-audit, bandit, check --deploy, npm audit
 ├── .env.example                            # Root environment reference
-├── CLAUDE.md                               # Coding agent architecture & invariant guide
 ├── README.md                               # Project documentation
 ├── render.yaml                             # Render backend service & Gunicorn config
 ├── doc/                                    # Complete engineering specifications & guides
+│   ├── CLAUDE.md                           # Coding agent architecture & invariant guide
 │   ├── backend.md
 │   ├── deployment_guide.md
 │   ├── frontend.md
@@ -257,7 +257,7 @@ Full walkthrough: [doc/deployment_guide.md](doc/deployment_guide.md).
 
 ## Documentation Directory
 
-- [Developer & AI Guide](CLAUDE.md): Architectural invariants, verified commands, security & SEO rules.
+- [Developer & AI Guide](doc/CLAUDE.md): Architectural invariants, verified commands, security & SEO rules.
 - [Backend Architecture](doc/backend.md): DRF views, DB router, Redis Lua engine, indexes & tests.
 - [Frontend Architecture](doc/frontend.md): React 19, Router v7, Booklab UI, WCAG AA contrast & SEO.
 - [System Architecture](doc/system.md): High-level architecture diagrams, scaling, and ERD.

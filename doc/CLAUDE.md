@@ -22,8 +22,7 @@ FolioVerse/
 ├── .github/workflows/security-audit.yml   # CI: pip-audit, bandit, manage.py check --deploy, npm audit
 ├── render.yaml                            # Render Gunicorn config (2 workers, 4 threads, 90s timeout)
 ├── README.md                              # Primary repository documentation
-├── CLAUDE.md                              # This architectural and operational guide
-├── doc/                                   # Architecture, PRD, TRD, API, Frontend, Gateway, Deploy specs
+├── doc/                                   # CLAUDE.md, Architecture, PRD, TRD, API, Frontend, Gateway, Deploy specs
 ├── backend/
 │   ├── build.sh                           # Render build: pip install, collectstatic, migrate, seed
 │   ├── manage.py
