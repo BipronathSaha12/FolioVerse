@@ -432,7 +432,7 @@ function FolioVerseContent() {
   const [isSeeding, setIsSeeding] = useState(false);
   const handleSeedDatabase = async () => {
     setIsSeeding(true);
-    addToast('Populating 2,000 books and demo accounts into database...', 'info', 'Seeding Started');
+    addToast('Populating catalog books into database...', 'info', 'Seeding Started');
     try {
       const res = await bookService.seedDatabase();
       addToast(res.data?.message || 'Successfully seeded 2,000 books!', 'success', 'Catalog Ready');

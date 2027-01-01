@@ -82,7 +82,7 @@ export function SellerDashboardModal({
     setErrorMsg('');
     try {
       const res = await orderService.getSellerSummary({
-        username: user?.username || 'seller_demo',
+        username: user?.username || '',
       });
       setSellerData(res.data);
     } catch (err) {
@@ -236,7 +236,7 @@ export function SellerDashboardModal({
                 </span>
               </div>
               <p className="text-xs text-amber-100 mt-0.5 flex items-center gap-2">
-                <span>Store Partner: <strong>{sellerData.seller_username || user?.username || 'seller_demo'}</strong></span>
+                <span>Store Partner: <strong>{sellerData.seller_username || user?.username || 'Seller Partner'}</strong></span>
                 <span>•</span>
                 <span>FolioVerse Verified Merchant</span>
               </p>
