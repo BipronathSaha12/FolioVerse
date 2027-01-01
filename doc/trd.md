@@ -1,226 +1,120 @@
 # FolioVerse — Technical Requirements Document (TRD)
 
-**Document Version:** 1.0.0  
-**Status:** Technical Specification  
+**Document Version:** 3.0.0  
+**Status:** Single-Vendor REST API & Data Contract Specification  
 **Authority / Owner:** Bipronath Saha (bipronathsaha@gmail.com)
 
 ---
 
 ## 1. Scope & Technical Objectives
-This document defines the interface specifications, data contracts, pagination schemas, filtering grammar, and testing requirements for the FolioVerse Book Store & Marketplace.
+Defines exact REST API contracts, database constraints, authentication/throttling policies, read/write routing, MFS gateway contracts, and automated test acceptance criteria for FolioVerse.
 
 ---
 
 ## 2. REST API Specification
 
-### Base URL: `http://127.0.0.1:8000/api`
-
-### 2.1 Authentication Endpoints
-
-#### `POST /register/`
-- **Access:** Public
-- **Request Body:**
-  ```json
-  {
-    "username": "buyer_jane",
-    "email": "jane@example.com",
-    "password": "SecurePassword123!",
-    "password_confirm": "SecurePassword123!"
-  }
-  ```
-- **Response `201 Created`:**
-  ```json
-  {
-    "token": "a1b2c3d4e5f678901234567890abcdef12345678",
-    "user_id": 14,
-    "username": "buyer_jane",
-    "email": "jane@example.com"
-  }
-  ```
-
-#### `POST /login/`
-- **Access:** Public
-- **Request Body:**
-  ```json
-  {
-    "username": "admin",
-    "password": "admin12345"
-  }
-  ```
-- **Response `200 OK`:** Returns authentication token and user profile.
+### Base URLs
+- **Local Dev:** `http://127.0.0.1:8000/api`
+- **Production (Render):** `https://folioverse-api.onrender.com/api`
 
 ---
 
-### 2.2 Book Store & Marketplace Endpoints
+### 2.1 Authentication & Single-Vendor RBAC Endpoints (`/accounts/`)
 
-#### `GET /books/`
-- **Access:** Public Read
-- **Query Parameters:**
-  | Parameter | Type | Description | Example |
-  | :--- | :--- | :--- | :--- |
-  | `page` | Integer | Page index (1-based) | `page=2` |
-  | `page_size` | Integer | Items per page (default: 10, max: 100) | `page_size=10` |
-  | `category` | String | Case-insensitive exact genre match | `category=Literature %26 Novel` |
-  | `subcategory` | String | Case-insensitive subcategory substring | `subcategory=Bengali Literature` |
-  | `language` | String | Language filter | `language=Bengali` |
-  | `condition` | String | Condition choice (New, Like New, Good, Fair) | `condition=New` |
-  | `in_stock` | Boolean | Returns books with `stock > 0` | `in_stock=true` |
-  | `search` | String | Text search across title, author, description | `search=Rabindranath` |
-  | `ordering` | String | Sort field (`price`, `-price`, `title`, `created_at`) | `ordering=-price` |
-
-- **Response `200 OK` Schema:**
+#### `POST /api/register/`
+- **Access:** Public (`AuthAnonRateThrottle: 10/minute`)
+- **Behavior:** Forces `UserProfile.role = 'buyer'` regardless of any client-submitted `role`. Requires matching passwords (`min_length=8`).
+- **Response `201 Created`:**
   ```json
   {
-    "count": 2000,
-    "total_pages": 200,
-    "current_page": 1,
-    "page_size": 10,
-    "next": "http://127.0.0.1:8000/api/books/?page=2",
-    "previous": null,
-    "results": [
-      {
-        "id": 2000,
-        "title": "Gitanjali",
-        "author": "Rabindranath Tagore",
-        "price": "14.50",
-        "published_date": "1910-08-14",
-        "category": "Literature & Novel",
-        "subcategory": "Bengali Literature",
-        "language": "Bengali",
-        "condition": "New",
-        "stock": 25,
-        "status": "available",
-        "isbn": "978-0143420583",
-        "description": "Nobel Prize winning collection of poetry.",
-        "cover_image": "https://images.unsplash.com/...",
-        "seller": null,
-        "seller_username": null,
-        "created_at": "2026-10-25T11:58:11Z",
-        "updated_at": "2026-10-25T11:58:11Z"
-      }
-    ]
-  }
-  ```
-
-#### `POST /books/<id>/buy/`
-- **Access:** Public Instant Checkout
-- **Description:** Concurrency-safe atomic book purchase. Decrements inventory in PostgreSQL using `select_for_update()`.
-- **Request Body:**
-  ```json
-  {
-    "quantity": 2
-  }
-  ```
-- **Response `200 OK`:**
-  ```json
-  {
-    "message": "Successfully purchased 2 copy(ies) of 'Gitanjali'!",
-    "order": {
-      "book_id": 2000,
-      "title": "Gitanjali",
-      "author": "Rabindranath Tagore",
-      "category": "Literature & Novel",
-      "subcategory": "Bengali Literature",
-      "quantity": 2,
-      "unit_price": "14.50",
-      "total_amount": "29.00",
-      "remaining_stock": 23,
-      "status": "available"
+    "token": "<drf-token>",
+    "user": {
+      "id": 14,
+      "username": "buyer_jane",
+      "email": "jane@example.com",
+      "is_staff": false,
+      "is_superuser": false,
+      "role": "buyer"
     }
   }
   ```
-- **Error Responses:**
-  - `HTTP 400 Bad Request` if `quantity > stock`:
-    ```json
-    {
-      "error": "Insufficient stock. Only 1 item(s) available for 'Gitanjali'.",
-      "available_stock": 1
-    }
-    ```
-  - `HTTP 404 Not Found` if book ID does not exist.
 
-#### `GET /books/taxonomy/`
-- **Access:** Public
-- **Description:** Returns live category and subcategory overview with total catalog size and in-stock counts.
-- **Response `200 OK`:**
-  ```json
-  {
-    "categories": {
-      "Literature & Novel": {
-        "subcategories": ["Bengali Literature", "English Literature", "World Classics", "Poetry & Plays", "Contemporary Novels"],
-        "total_books": 1290
-      },
-      "Science": {
-        "subcategories": ["Physics", "Astronomy & Cosmology", "Biology & Genetics", "Computer Science", "Environmental Science"],
-        "total_books": 224
-      },
-      "Technology": {
-        "subcategories": ["Artificial Intelligence & ML", "Web & Cloud Engineering", "Cybersecurity & Networks", "Software Architecture", "Mobile Development"],
-        "total_books": 151
-      },
-      "Fiction": {
-        "subcategories": ["Science Fiction", "Mystery & Detective", "Fantasy & Magic", "Psychological Thriller", "Historical Fiction"],
-        "total_books": 249
-      },
-      "Music": {
-        "subcategories": ["Music Theory & Composition", "History & World Music", "Biographies & Memoirs", "Instruments & Performance"],
-        "total_books": 86
-      }
-    },
-    "total_catalog_size": 2000,
-    "in_stock_count": 1892
-  }
-  ```
+#### `POST /api/login/`
+- **Access:** Public (`LoginIpRateThrottle: 5/minute`, `LoginCompositeRateThrottle: 5/minute` on `ip:username`)
+- **Behavior:** Validates credentials, rotates token cleanly, and returns authoritative `user.role` (`admin` or `buyer`).
 
-#### `POST /books/`
-- **Access:** Authenticated Seller or Store Administrator (`IsOwnerOrReadOnly` enforces `seller`/`admin` role; buyers receive `HTTP 403 Forbidden`)
-- **Description:** List a new book for sale. Automatically binds `seller` to authenticated user.
-- **Request Body:**
-  ```json
-  {
-    "title": "Clean Architecture",
-    "author": "Robert C. Martin",
-    "price": "34.00",
-    "published_date": "2017-09-20",
-    "category": "Technology",
-    "subcategory": "Software Architecture",
-    "language": "English",
-    "condition": "New",
-    "stock": 15,
-    "isbn": "978-0134494166",
-    "description": "A craftsman's guide to software structure and design.",
-    "cover_image": "https://images.unsplash.com/..."
-  }
-  ```
+#### `GET /api/user/` & `POST /api/logout/`
+- **Access:** Authenticated via `Authorization: Token <key>` (`ExpiringTokenAuthentication`, default TTL `AUTH_TOKEN_TTL_DAYS=7`).
+- **`/api/logout/`:** Deletes token and flushes Django session.
+
+---
+
+### 2.2 Catalog Endpoints (`/api/books/`)
+
+#### `GET /api/books/`
+- **Access:** Public (`AllowAny`, routed to `'replica'` via `PrimaryReplicaRouter` when configured)
+- **Pagination (`BookPagination`):** Default `page_size=10`, max `100`.
+- **Filters (`BookFilter` + Search + Ordering):**
+  - `category`, `subcategory` (`icontains`), `language` (`iexact`), `condition` (`iexact`), `status` (`iexact`), `author` (`icontains`), `title` (`icontains`), `in_stock` (`true`/`false`), `min_price`, `max_price`, `seller`.
+  - `search`: `title`, `author`, `subcategory`, `language`, `isbn` (`pg_trgm` GIN indexed in PostgreSQL).
+  - `ordering`: `price`, `-price`, `title`, `-created_at`, `published_date`, `stock`.
+
+#### `POST /api/books/` & `PUT/PATCH/DELETE /api/books/<id>/`
+- **Access:** `IsOwnerOrReadOnly` — requires authenticated `admin` or `seller` role / `is_staff` / `is_superuser` (`buyer` receives `403 Forbidden`); mutations require object ownership or `is_staff`/`is_superuser`.
+- **Sanitization:** `title`, `author`, `description` strip HTML tags via `sanitize_text()`; `cover_image` enforces safe public `http`/`https` URLs via `validate_safe_url()`.
+
+#### `POST /api/books/<id>/buy/`
+- **Access:** Public / Authenticated Buyer (`CheckoutAnonRateThrottle: 10/minute` when unauthenticated)
+- **Behavior:** Reserves stock via Redis Lua + sorted `select_for_update()` inside `transaction.atomic()`, creates `Order` + `OrderItem` with `payment_status='pending'` (discarding client `transaction_id`), and returns `{ order, payment_token }`.
+
+#### `GET /api/books/taxonomy/`
+- **Access:** Public (cached 300s under `TAXONOMY_CACHE_KEY`, auto-invalidated on `Book` changes).
+
+---
+
+### 2.3 Order & Payment Gateway Endpoints (`/api/orders/`)
+
+| Endpoint | Method | Access & Security | Contract Highlights |
+| :--- | :--- | :--- | :--- |
+| `/api/orders/` | `GET` | `IsOrderParticipantOrAdmin` | Scoped cleanly via indexed subqueries (`user` or seller's books, full list for Store Admin). |
+| `/api/orders/` | `POST` | Public / Buyer (`CheckoutAnonRateThrottle: 10/m`) | Multi-item `in_bulk` + sorted `select_for_update()` + `bulk_create()`; returns `{ order, payment_token }`. |
+| `/api/orders/<id>/update-status/` | `POST` | Store Admin (`is_staff` for MFS `paid`) | Blocks reviving `cancelled` orders or downgrading `paid` orders; rejection restores stock. |
+| `/api/orders/admin-summary/` | `GET` | Store Admin Only (`IsAdminUser`) | SQL pushdown metrics, payment breakdown (`COD`, `bKash`, `Nagad`, `Rocket`), and `pending_verifications` queue. |
+| `/api/orders/pending-count/` | `GET` | Store Admin Only (`IsAdminUser`) | Returns `{"count": <int>}` from indexed `COUNT(*)` for navbar badge polling. |
+| `/api/orders/seller-summary/` | `GET` | Authenticated Store Staff/Seller | Itemized order stream (merged with Store Operations). |
+| `/api/orders/buyer-summary/` | `GET` | Authenticated Buyer/Admin | Scoped customer spend & genre history. |
+| `/api/orders/gateway-initiate/` | `POST` | Signed `payment_token` or Owner/Admin | Enforces DB `order.total_amount`, creates 10-min MFS session for `01305491964`. |
+| `/api/orders/gateway-submit-payment/` | `POST` | Signed `payment_token` or Owner/Admin | Validates 11-digit BD mobile + unique `TrxID`; sets `PENDING_VERIFICATION` lock. |
+| `/api/orders/gateway-cancel/` | `POST` | Signed `payment_token` or Owner/Admin | Cancels unpaid session and restores PostgreSQL + Redis stock. |
+
+---
+
+### 2.4 Health, Contact & SEO Endpoints
+- `GET /api/health/` & `/healthz/`: Database (`SELECT 1`) + cache verification (`200` / `503`).
+- `GET /sitemap.xml` & `GET /robots.txt`: Cached XML sitemap (`SITEMAP_CACHE_KEY`, 3600s) and crawler directives.
+- `POST /api/contact/`: Public inquiry submission (`contact_burst: 5/minute`); `GET /api/contact/`: Store Admin Only.
 
 ---
 
 ## 3. Data Integrity & Validation Rules
 
-1. **Price Validation:**
-   - Evaluated at DRF serializer: `validate_price()` enforces `price >= 180` BDT.
-   - Enforced at PostgreSQL level: `CONSTRAINT book_price_min_180 CHECK (price >= 180)`.
-2. **Stock Validation:**
-   - Serializer rejects `stock < 0`.
-   - PostgreSQL constraint: `CONSTRAINT book_stock_non_negative CHECK (stock >= 0)`.
-3. **Automatic Status Transitions:**
-   - `stock == 0`: `status = 'sold'` (purchase button disabled, red badge).
-   - `1 <= stock <= 3`: `status = 'low_stock'` (amber badge with pulse).
-   - `stock > 3`: `status = 'available'` (green badge).
+1. **PostgreSQL Check Constraints (`books/models.py`):**
+   - `book_price_min_180`: `price >= 180` BDT.
+   - `book_stock_non_negative`: `stock >= 0`.
+2. **Automatic Stock Status Transitions:**
+   - `stock == 0` $\rightarrow$ `'sold'`; `1 <= stock <= 3` $\rightarrow$ `'low_stock'`; `stock > 3` $\rightarrow$ `'available'`.
+3. **Throttling Matrix (`settings.py`):**
+   - `anon`: `30/minute` | `user`: `60/minute` | `auth_anon`: `10/minute` | `auth_login`: `5/minute` | `auth_login_composite`: `5/minute` | `checkout_anon`: `10/minute` | `contact_burst`: `5/minute`.
 
 ---
 
-## 4. Test Strategy & Acceptance Matrix
+## 4. Automated Test Acceptance Verification (`60 Tests`)
 
-| Test Case | Scenario | Expected Result | Status |
-| :--- | :--- | :--- | :--- |
-| `TC-01` | Public access to `GET /api/books/` | HTTP 200, 10 items returned, count = 2000 | **PASSED** |
-| `TC-02` | Pagination page 2 `GET /api/books/?page=2` | HTTP 200, items 11..20, total_pages = 200 | **PASSED** |
-| `TC-03` | Filter Bengali Literature | HTTP 200, all items have `language='Bengali'` | **PASSED** |
-| `TC-04` | Filter in-stock only `?in_stock=true` | HTTP 200, only items with `stock > 0` | **PASSED** |
-| `TC-05` | Atomic purchase of valid stock | HTTP 200, stock decrements by purchased qty | **PASSED** |
-| `TC-06` | Over-purchase attempt (`qty > stock`) | HTTP 400 Bad Request with descriptive error | **PASSED** |
-| `TC-07` | Unauthenticated book creation | HTTP 401 Unauthorized | **PASSED** |
-| `TC-08` | Authenticated book creation | HTTP 201 Created with valid ID | **PASSED** |
-| `TC-09` | Search by author / title | Sub-15ms filtered response | **PASSED** |
-| `TC-10` | Taxonomy hierarchy stats | HTTP 200 with live category counts | **PASSED** |
+Command: `python manage.py test books accounts` (`backend/`)
+
+| Suite | Count | Verified Coverage | Status |
+| :--- | :---: | :--- | :---: |
+| **`accounts.tests`** | 7 | Public registration `buyer` lock, duplicate username `400`, login/invalid login, authoritative `UserProfile` roles, 7-day token expiry & rotation. | **OK** |
+| **`books.test_security`** | 14 | CSP (`script-src 'self'`) & HSTS/frame headers, composite IP+Username `429` throttle, token rotation/logout, IDOR rejection on books/orders, mass-assignment block, XSS tag stripping, contact privacy. | **OK** |
+| **`books.tests`** | 39 | Catalog filters/search/ordering, 10-per-page pagination, buyer `403` book-create block, Redis Lua + `select_for_update()` atomic stock & rollback, signed `payment_token`, `PENDING_VERIFICATION` immutability, unique `TrxID`, Admin approval/reject stock restore, Celery stale MFS cleanup, `PrimaryReplicaRouter`, cached `taxonomy()`, `pending-count`, single-vendor `seller_demo` merge, `/sitemap.xml` & `/robots.txt`. | **OK** |
+| **Total Run** | **60** | **`Ran 60 tests in 63.403s — OK (0 failures, 0 skipped)`** | **PASSED** |

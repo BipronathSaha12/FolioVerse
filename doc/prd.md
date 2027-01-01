@@ -1,110 +1,71 @@
 # FolioVerse — Product Requirements Document (PRD)
 
-**Document Version:** 1.0.0  
-**Status:** Approved & Implemented  
+**Document Version:** 3.0.0  
+**Status:** Implemented (Single-Vendor Booklab Storefront)  
 **Author:** FolioVerse Engineering Team  
 **Authority / Owner:** Bipronath Saha (bipronathsaha@gmail.com)
 
 ---
 
 ## 1. Executive Summary
-**FolioVerse** is a modern, high-performance digital book shop and marketplace powered by Django REST Framework (DRF), PostgreSQL 16, React, and responsive glassmorphism UI design. The platform connects book readers and book sellers, providing an enriched catalog of **2,000+ verified books** structured across five core genres with deep subcategorization, atomic zero-overselling purchasing, seller self-listing, an administrative management dashboard, and direct authority inquiry routing.
+**FolioVerse** is a **Single-Vendor Digital Bookshop** and RESTful commerce platform built with Django REST Framework, PostgreSQL 16 (Neon), Redis, Celery, React 19, React Router v7, and Tailwind CSS v4. It delivers a high-contrast WCAG AA editorial catalog of **2,000+ books** across 5 genres, concurrency-safe checkout, Technical SEO for search indexing, unified Store Operations moderation, and Admin-verified MFS Send Money checkout (`01305491964`).
 
 ---
 
 ## 2. Product Vision & Goals
-- **Empower Readers & Buyers:** Enable readers worldwide to browse, search, and purchase books across Science, Technology, Fiction, Music, and Literature (highlighting authentic Bengali and English classics) with transparent live stock indicators.
-- **Empower Book Sellers:** Allow independent authors and sellers to list new and used books into the marketplace with verified taxonomies, pricing, and condition ratings.
-- **Production-Grade Concurrency & Data Integrity:** Eliminate overselling during high transaction volumes through atomic database locking (`select_for_update`) and PostgreSQL constraints.
-- **Universal Mobile Accessibility:** Deliver an interface tailored to every viewport from 320px mini-smartphones to 4K desktop displays with toggleable menus and touch-friendly controls.
-- **Authority Accessibility:** Provide direct, friction-free communication routing inquiries directly to the platform founder at `bipronathsaha@gmail.com`.
+- **High-Readability Booklab Storefront:** Provide a clean `#ffffff` white catalog layout with `#b93f0a` burnt-orange brand chrome meeting WCAG AA ($\ge 4.5\text{:1}$) contrast ratios across every badge, header, sidebar, card, button, and toast alert.
+- **Single-Vendor Clarity:** Consolidate store administration and book merchandising under a unified **Store Operations (`admin`)** role while keeping public customer sign-ups cleanly restricted to **Buyers (`buyer`)**.
+- **Search Engine Discoverability (Technical SEO):** Expose clean canonical URLs (`/books/:id`), Schema.org JSON-LD (`BookStore`, `Book`, `ItemList`, `BreadcrumbList`), dynamic XML book sitemaps, and `noindex` isolation on cart/checkout/dashboard pages.
+- **Concurrency & Inventory Accuracy:** Eliminate overselling and abandoned-checkout stock leaks via Redis Lua atomic reservations, sorted PostgreSQL `select_for_update()` row locks, and periodic Celery stale-order expiration.
+- **Trustworthy Manual MFS Payment Verification:** Allow shoppers to pay via bKash, Nagad, Rocket (`01305491964`) or Cash on Delivery while guaranteeing orders only become `paid` after Store Admin verification of `TrxID`.
 
 ---
 
-## 3. User Personas & User Journeys
+## 3. User Personas & Journeys
 
-### Persona A: Book Buyer (e.g., Sadia Rahman)
-- **Goal:** Find specific books (e.g., Rabindranath Tagore's *Gitanjali* or Martin Kleppmann's *Designing Data-Intensive Applications*), verify stock, and purchase immediately.
+### Persona A: Customer / Book Buyer
+- **Goal:** Browse 2,000+ books across Bengali & English Literature, Science, Technology, Fiction, and Music, add multiple items to cart, pay via MFS or COD, and track fulfillment.
 - **Journey:**
-  1. Visits homepage and chooses **"Join as Book Buyer"** or browses anonymously.
-  2. Filters catalog by "Literature & Novel" $\rightarrow$ "Bengali Literature" or searches via live search bar.
-  3. Inspects real-time stock tag (*In Stock*, *Low Stock*, or *Sold Out*).
-  4. Clicks **Buy Now**, selects quantity, reviews cost breakdown, and completes order without overselling risk.
+  1. Visits storefront `/` (anonymous browsing supported) or signs up via **Create Account** (enforced `buyer` role).
+  2. Filters by genre/subcategory via `CategorySidebar` or `FilterBar`, switches between Grid and List view, or deep-links to `/books/:id`.
+  3. Checks out via `BuyBookModal`, `CartDrawer`, or `/checkout`.
+  4. For bKash/Nagad/Rocket, sends money to `01305491964`, submits sender phone and `TrxID`, and tracks verification/delivery inside **Buyer Dashboard** (`/dashboard/buyer`).
 
-### Persona B: Book Seller (e.g., Tanvir Ahmed)
-- **Goal:** List inventory for sale with fair pricing, condition ratings, and accurate categorization.
+### Persona B: Single-Vendor Store Operator (Admin / Manager)
+- **Goal:** Maintain catalog stock and pricing, verify incoming Send Money payments, fulfill orders, and respond to customer inquiries.
 - **Journey:**
-  1. Authenticates or chooses **"Join as Book Seller"**.
-  2. Clicks **"List / Sell a Book"** from the navigation bar or mobile drawer.
-  3. Enters book metadata (title, author, genre category, subcategory, language, condition, price, inventory units, cover URL).
-  4. Publishes book to the live PostgreSQL marketplace instantly.
-
-### Persona C: Store Administrator & Authority (e.g., Bipronath Saha)
-- **Goal:** Monitor overall catalog distribution, inventory health, restock low-stock books, and receive user inquiries.
-- **Journey:**
-  1. Signs in with staff credentials (`admin / admin12345`).
-  2. Opens the **Store Admin Dashboard** on mobile or desktop.
-  3. Reviews real-time metrics (Total Catalog, Available Stock, Low Stock items, Category Breakdown).
-  4. Restocks inventory using the 1-click `+5 Restock` control.
-  5. Receives user inquiries routed to `bipronathsaha@gmail.com`.
+  1. Signs in via standard login (no UI demo credentials shown; accounts provisioned securely via CLI `create_demo_accounts`).
+  2. Opens **Store Dashboard** (`/dashboard/admin` or `/dashboard/seller`, unified into `AdminDashboardModal`) with live pending-approval badge counter.
+  3. Verifies incoming `TrxID` proofs in the **Send Money Verification Queue** (**Approve Payment** or **Reject & Restore Stock**).
+  4. Restocks inventory (`+5 Restock`), enforces minimum **৳180** pricing, edits/adds books via **Add Book**, and advances shipments (`processing` $\rightarrow$ `shipped` $\rightarrow$ `delivered`).
 
 ---
 
 ## 4. Functional Requirements
 
-### 4.1 Hierarchical Taxonomy & Catalog Structure
-The catalog must strictly categorize every book into one of 5 main genres with dedicated subcategories:
-1. **Literature & Novel:**
-   - *Bengali Literature:* (Rabindranath Tagore, Kazi Nazrul Islam, Sarat Chandra Chattopadhyay, Bibhutibhushan Bandyopadhyay, Humayun Ahmed, Satyajit Ray, etc.; language: Bengali).
-   - *English Literature:* (Shakespeare, Jane Austen, George Orwell, Charles Dickens, Virginia Woolf, James Joyce, etc.; language: English).
-   - *World Classics:* (Tolstoy, Dostoevsky, Gabriel García Márquez, Victor Hugo, Franz Kafka, etc.).
-   - *Poetry & Plays:* (T.S. Eliot, John Keats, Sylvia Plath, Robert Frost, etc.).
-   - *Contemporary Novels:* (Khaled Hosseini, Yann Martel, Cormac McCarthy, Sally Rooney, etc.).
-2. **Science:**
-   - *Physics*, *Astronomy & Cosmology*, *Biology & Genetics*, *Computer Science*, *Environmental Science*.
-3. **Technology:**
-   - *Artificial Intelligence & ML*, *Software Architecture*, *Web & Cloud Engineering*, *Cybersecurity & Networks*, *Mobile Development*.
-4. **Fiction:**
-   - *Science Fiction*, *Fantasy & Magic*, *Mystery & Detective*, *Psychological Thriller*, *Historical Fiction*.
-5. **Music:**
-   - *Music Theory & Composition*, *Biographies & Memoirs*, *History & World Music*, *Instruments & Performance*.
+### 4.1 Five-Genre Book Catalog & Pagination
+1. **Literature & Novel** (*Bengali Literature*, *English Literature*, *World Classics*, *Poetry & Plays*)
+2. **Science** (*Physics*, *Astronomy & Cosmology*, *Biology & Genetics*, *Computer Science*)
+3. **Technology** (*Artificial Intelligence & ML*, *Software Architecture*, *Web & Cloud Engineering*)
+4. **Fiction** (*Fantasy & Magic*, *Science Fiction*, *Mystery & Detective*, *Psychological Thriller*)
+5. **Music** (*Music Theory & Composition*, *Biographies & Memoirs*, *Instruments & Performance*)
+- **10-Per-Page Sliding Window Pagination:** `BookPagination` serves 10 books per page across 200+ pages with direct page jump controls.
 
-### 4.2 Marketplace Buy & Sell Capabilities
-- **Atomic Checkout (`POST /api/books/<id>/buy/`):**
-  - Concurrency-safe atomic transaction inside PostgreSQL.
-  - Decrements available stock immediately.
-  - Prevents order if requested quantity exceeds current stock.
-  - Automatically updates book status: `available` ($>3$), `low_stock` ($1..3$), `sold` ($=0$).
-- **Book Listing (`POST /api/books/`):**
-  - Allows authenticated users and sellers to list new titles.
-  - Enforces non-negative price, non-negative stock, title, and author constraints.
-- **Book Detail & Quick Actions:**
-  - Full modal inspecting condition, language, published date, author, stock status, and ISBN-13.
+### 4.2 Booklab Storefront UI & Navigation
+- **Two-Tier Header (`Navbar.jsx`):** White top bar with live catalog count, unified open-book `/favicon.svg?v=2` brand logo matching browser tabs, account summary, and shopping cart; full-width `#b93f0a` secondary nav bar with `Home`, `Genres`, `Literature`, Admin-only `Add Book` and `Store Dashboard`, Buyer-only `Buyer Dashboard`, `Contact`, and inline search bar.
+- **No Theme Switcher or Demo Shortcuts:** Locked single white Booklab palette; zero hardcoded test credentials rendered on public UI components.
+- **Responsive Drawer:** Mobile navigation `< 1024px` mirrors search, cart, role-appropriate dashboard link, and genre pills with $\ge 44\text{px}$ tap targets.
 
-### 4.3 Navigation & Client-Side UI
-- **Branded Navbar:** Includes optimized `3.1 KB` WebP logo (`src/assets/projects/folioverse_logo.webp`), live inventory beacon, genre dropdown, dedicated **Literature Submenu** (with Bengali & English literature sub-items), icon-only theme switcher, authenticated role-specific dashboard button (Admin, Seller, or Buyer), and mobile hamburger drawer.
-- **Theme Switcher:** Default theme is Bright (light mode), toggling to luxury Purple theme with a sleek, icon-only toggle across all client and admin views.
-- **Mobile Responsive Drawer:** Slide-over navigation drawer locking body scroll, providing theme toggle, category filters, and quick CTAs.
-- **Client-Side Footer:** Displays brand identity, literature categories, and direct contact communication channels (Phone: `+8801559503222`, Email: `contact@folioverse.com`). **No raw developer API endpoints are exposed in the client-side footer.**
+### 4.3 Technical SEO & Sitemaps
+- Dynamic per-route metadata via `<SeoHead />` (`BookStore`, `WebSite`, `CollectionPage`, `ItemList`, `Book`+`Offer`, `BreadcrumbList`).
+- Public `robots.txt`, static `sitemap.xml`, and Render `/sitemap.xml` proxied cleanly at `/sitemap-books.xml`.
 
-### 4.4 Contact Routing
-- **Contact Modal:** Clean, straightforward form containing Name, Email, Contact, and Message box.
-- **Reliable Multi-Channel Delivery:** Dispatches directly to `bipronathsaha@gmail.com` via FormSubmit and the backend `/api/contact/` endpoint, with 1-click Gmail Web and native mail compose options.
-
-### 4.5 Store Admin Dashboard (Mobile Responsive)
-- **Overview Tab:** Displays total catalog size (2,000 books), in-stock units, low-stock count, sold-out count, and category percentage bars.
-- **Inventory Tab:** Searchable live catalog with status filtering, inline `+5 Restock` quick button, Edit, and Delete actions.
-- **Orders Tab:** Activity log of completed transactions with order IDs, buyers, quantities, and totals.
-- **Messages & Inquiries Tab:** Live feed of customer contact submissions with direct email reply links.
-
-### 4.6 10-Item Pagination with Sliding Window
-- Enforces at least 10 books per page.
-- For a 2,000-book catalog (200 pages), the pagination component displays an intelligent sliding window with ellipsis (`1, 2, ..., 15, 16, 17, ..., 199, 200`), first/last buttons, and a direct `Go to page` jump input.
+### 4.4 Contact Inquiry Routing
+- **Contact Modal (`POST /api/contact/`):** Captures customer inquiry details (throttled `5/min` burst), persisted for Admin review in the **Messages & Inquiries** dashboard tab alongside direct contact links (`+8801559503222`, `contact@folioverse.com`).
 
 ---
 
 ## 5. Non-Functional Requirements
-- **Performance:** Sub-15ms response times for paginated book queries via composite database indexes.
-- **Scalability:** Easily handle catalog expansions up to 100,000 books without schema alteration.
-- **Mobile Responsiveness:** Flawless rendering on viewports ranging from 320px to 2560px without horizontal overflow.
-- **Security:** Expiring Token authentication (`AUTH_TOKEN_TTL_DAYS`), `book_price_min_180` (`>= ৳180` BDT) and `book_stock_non_negative` PostgreSQL check constraints, automated rate throttling (`30/min` anon, `60/min` auth, `10/min` register/checkout, `5/min` login), and parameterized queries via Django ORM.
+- **Performance & Cold-Start Resilience:** Code-split lazy routes/modals, GIN trigram indexes (`pg_trgm`), `PrimaryReplicaRouter` read/write separation, `60s` Axios timeout with 2x `GET` retries for serverless wake-up tolerance.
+- **Data Integrity:** PostgreSQL `CHECK` constraints (`price >= 180`, `stock >= 0`), sorted `select_for_update()` locking, HMAC-signed `payment_token`, and Celery 20-minute stale MFS cleanup.
+- **Accessibility & Security:** WCAG AA contrast ratios ($\ge 4.5\text{:1}$), crisp light `Toast` cards, expiring tokens (`AUTH_TOKEN_TTL_DAYS=7`), strict CORS, `script-src 'self'` CSP, and automated CI security checks (`0` high npm/Python advisories).
