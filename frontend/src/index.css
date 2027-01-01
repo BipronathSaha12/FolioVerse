@@ -5,18 +5,18 @@
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
     --font-mono: 'JetBrains Mono', monospace;
-    --color-primary: #e35d1e;
-    --color-primary-hover: #c94c12;
+    --color-primary: #b93f0a;
+    --color-primary-hover: #9a3408;
     --color-dark-cta: #111111;
     --color-canvas: #ffffff;
     --color-surface: #ffffff;
     --color-surface-soft: #f7f7f7;
     --color-hover-warm: #fff5ef;
-    --color-hover-border: #f0a783;
+    --color-hover-border: #d97a4a;
     --color-border: #e5e5e5;
     --color-ink: #1e1e1e;
     --color-ink-secondary: #4a4a4a;
-    --color-ink-muted: #767676;
+    --color-ink-muted: #595959;
   }
 
   html {
@@ -201,7 +201,7 @@ span.bg-emerald-700 {
 
 .text-amber-300,
 .text-amber-400 {
-  color: #c75b12 !important;
+  color: #a84408 !important;
 }
 
 .text-purple-300,
@@ -333,9 +333,9 @@ span.bg-emerald-700 {
 }
 
 .cover-pill-price {
-  background-color: #e35d1e !important;
+  background-color: #b93f0a !important;
   color: #ffffff !important;
-  border-color: #c94c12 !important;
+  border-color: #9a3408 !important;
 }
 
 input,
@@ -363,7 +363,7 @@ select:focus {
 
 input::placeholder,
 textarea::placeholder {
-  color: #999999 !important;
+  color: #595959 !important;
 }
 
 .glass-panel {

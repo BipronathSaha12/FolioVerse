@@ -67,7 +67,7 @@ export const BookCard = ({
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-[#fafafa]">
-              <BookOpen className="w-8 h-8 text-[#e35d1e] mb-2" />
+              <BookOpen className="w-8 h-8 text-[#b93f0a] mb-2" />
               <span className="font-serif text-xs font-bold text-[#222222] line-clamp-2">{book.title}</span>
             </div>
           )}
@@ -77,11 +77,11 @@ export const BookCard = ({
           </div>
         </div>
 
-        {/* Right Details (Matches Booklab Product Row) */}
+        {/* Right Details */}
         <div className="flex-1 flex flex-col justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#777777]">
-              <span className="text-[#e35d1e]">{book.category}</span>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#595959]">
+              <span className="text-[#b93f0a]">{book.category}</span>
               {book.subcategory && (
                 <>
                   <span>•</span>
@@ -96,23 +96,23 @@ export const BookCard = ({
               )}
             </div>
 
-            <h3 className="font-serif font-bold text-lg text-[#1e1e1e] hover:text-[#e35d1e] transition-colors">
+            <h3 className="font-serif font-bold text-lg text-[#1e1e1e] hover:text-[#b93f0a] transition-colors">
               <Link to={`/books/${book.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
                 {book.title}
               </Link>
             </h3>
 
-            <div className="flex items-center gap-1.5 text-xs text-[#666666]">
-              <User className="w-3.5 h-3.5 text-[#e35d1e]" />
+            <div className="flex items-center gap-1.5 text-xs text-[#595959]">
+              <User className="w-3.5 h-3.5 text-[#b93f0a]" />
               <span className="font-medium">{book.author}</span>
             </div>
 
             <div className="flex items-baseline gap-2 pt-1">
               <span className="text-lg font-extrabold text-[#111111]">৳ {parseFloat(book.price).toFixed(2)}</span>
-              <span className="text-xs text-[#777777]">({book.stock} in stock)</span>
+              <span className="text-xs text-[#595959]">({book.stock} in stock)</span>
             </div>
 
-            <p className="text-xs text-[#666666] leading-relaxed line-clamp-2">
+            <p className="text-xs text-[#595959] leading-relaxed line-clamp-2">
               {book.description || `Explore ${book.title} by ${book.author} in ${book.category}.`}
             </p>
           </div>
@@ -127,7 +127,7 @@ export const BookCard = ({
                   ? 'btn-orange-cta'
                   : isAvailable
                   ? 'btn-dark-cta'
-                  : 'bg-[#eeeeee] text-[#999999] cursor-not-allowed'
+                  : 'bg-[#eeeeee] text-[#595959] cursor-not-allowed'
               }`}
             >
               {addedAnimation ? 'Added To Cart!' : 'Add To Cart'}
@@ -139,8 +139,8 @@ export const BookCard = ({
               disabled={!isAvailable}
               className={`px-3.5 py-2 rounded-sm text-xs font-bold border transition-colors ${
                 isAvailable
-                  ? 'bg-white border-[#dddddd] text-[#222222] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
-                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#999999] cursor-not-allowed'
+                  ? 'bg-white border-[#dddddd] text-[#222222] hover:border-[#b93f0a] hover:text-[#b93f0a] hover:bg-[#fff5ef]'
+                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#595959] cursor-not-allowed'
               }`}
             >
               Buy Now
@@ -149,7 +149,7 @@ export const BookCard = ({
             <Link
               to={`/books/${book.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="p-2 rounded-sm border border-[#dddddd] bg-white text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+              className="p-2 rounded-sm border border-[#dddddd] bg-white text-[#555555] hover:border-[#b93f0a] hover:text-[#b93f0a] hover:bg-[#fff5ef] transition-colors"
               aria-label={`View details for ${book.title}`}
             >
               <Eye className="w-4 h-4" />
@@ -163,7 +163,7 @@ export const BookCard = ({
                     e.stopPropagation();
                     onEdit(book);
                   }}
-                  className="p-2 rounded-sm text-[#555555] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+                  className="p-2 rounded-sm text-[#555555] hover:text-[#b93f0a] hover:bg-[#fff5ef] transition-colors"
                   aria-label={`Edit ${book.title}`}
                 >
                   <Edit3 className="w-3.5 h-3.5" />
@@ -208,16 +208,16 @@ export const BookCard = ({
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-[#fafafa] p-4 text-center">
             <div className="p-3 rounded-full bg-[#fff3ec] mb-2.5">
-              <BookOpen className="w-8 h-8 text-[#e35d1e]" />
+              <BookOpen className="w-8 h-8 text-[#b93f0a]" />
             </div>
             <span className="font-serif text-xs font-bold text-[#222222] line-clamp-2 max-w-[180px]">
               {book.title}
             </span>
-            <span className="text-[11px] text-[#e35d1e] mt-1">{book.author}</span>
+            <span className="text-[11px] font-medium text-[#b93f0a] mt-1">{book.author}</span>
           </div>
         )}
 
-        {/* Booklab Orange Stock Badge Top-Right */}
+        {/* Booklab Burnt-Orange Stock Badge Top-Right */}
         <div className="booklab-orange-badge absolute top-2.5 right-2.5 px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase tracking-wide shadow-2xs">
           {stockBadgeText}
         </div>
@@ -236,7 +236,7 @@ export const BookCard = ({
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           <h3
-            className="font-serif font-bold text-sm sm:text-[15px] text-[#1e1e1e] group-hover:text-[#e35d1e] transition-colors line-clamp-2 min-h-[2.4rem]"
+            className="font-serif font-bold text-sm sm:text-[15px] text-[#1e1e1e] group-hover:text-[#b93f0a] transition-colors line-clamp-2 min-h-[2.4rem]"
             title={book.title}
           >
             <Link
@@ -248,8 +248,8 @@ export const BookCard = ({
             </Link>
           </h3>
 
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-[#666666]">
-            <User className="w-3.5 h-3.5 text-[#e35d1e] shrink-0" />
+          <div className="mt-1 flex items-center gap-1.5 text-xs text-[#595959]">
+            <User className="w-3.5 h-3.5 text-[#b93f0a] shrink-0" />
             <span className="truncate">{book.author}</span>
           </div>
 
@@ -258,13 +258,13 @@ export const BookCard = ({
             <span className="text-base font-extrabold text-[#111111]">
               ৳ {parseFloat(book.price).toFixed(2)}
             </span>
-            <span className="text-[11px] font-medium text-[#777777]">
+            <span className="text-[11px] font-medium text-[#595959]">
               {book.stock > 0 ? `${book.stock} left` : 'Out of stock'}
             </span>
           </div>
         </div>
 
-        {/* Booklab Action Footer: Solid Black Add To Cart + Clean Secondary Actions */}
+        {/* Booklab Action Footer */}
         <div className="mt-3.5 pt-3 border-t border-[#eeeeee]">
           <div className="flex items-center gap-1.5">
             <button
@@ -276,7 +276,7 @@ export const BookCard = ({
                   ? 'btn-orange-cta'
                   : isAvailable
                   ? 'btn-dark-cta'
-                  : 'bg-[#eeeeee] text-[#999999] cursor-not-allowed'
+                  : 'bg-[#eeeeee] text-[#595959] cursor-not-allowed'
               }`}
               title="Add 1 copy to your shopping cart"
             >
@@ -299,8 +299,8 @@ export const BookCard = ({
               disabled={!isAvailable}
               className={`py-2 px-2.5 rounded-sm text-xs font-bold border transition-colors ${
                 isAvailable
-                  ? 'bg-white border-[#dddddd] text-[#1e1e1e] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
-                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#999999] cursor-not-allowed'
+                  ? 'bg-white border-[#dddddd] text-[#1e1e1e] hover:border-[#b93f0a] hover:text-[#b93f0a] hover:bg-[#fff5ef]'
+                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#595959] cursor-not-allowed'
               }`}
               title="Quick Buy"
             >
@@ -310,7 +310,7 @@ export const BookCard = ({
             <Link
               to={`/books/${book.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="p-2 rounded-sm text-[#555555] hover:text-[#e35d1e] bg-white hover:bg-[#fff5ef] border border-[#dddddd] hover:border-[#e35d1e] transition-colors shrink-0"
+              className="p-2 rounded-sm text-[#555555] hover:text-[#b93f0a] bg-white hover:bg-[#fff5ef] border border-[#dddddd] hover:border-[#b93f0a] transition-colors shrink-0"
               title={`Inspect ${book.title}`}
               aria-label={`View details for ${book.title}`}
             >
@@ -325,7 +325,7 @@ export const BookCard = ({
                     e.stopPropagation();
                     onEdit(book);
                   }}
-                  className="p-1.5 rounded-sm text-[#555555] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+                  className="p-1.5 rounded-sm text-[#555555] hover:text-[#b93f0a] hover:bg-[#fff5ef] transition-colors"
                   title="Edit Book Details"
                   aria-label={`Edit ${book.title}`}
                 >

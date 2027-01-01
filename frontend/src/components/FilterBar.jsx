@@ -70,7 +70,7 @@ export const FilterBar = ({
           }}
           className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
             !categoryFilter
-              ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+              ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
               : 'bg-white border-[#e5e5e5] text-[#444444]'
           }`}
         >
@@ -85,7 +85,7 @@ export const FilterBar = ({
             }}
             className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
               categoryFilter === cat
-                ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
                 : 'bg-white border-[#e5e5e5] text-[#444444]'
             }`}
           >
@@ -110,8 +110,8 @@ export const FilterBar = ({
                 }}
                 className={`px-3 py-1.5 rounded-sm text-xs font-medium border transition-colors ${
                   active
-                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white font-semibold'
-                    : 'bg-white border-[#e0e0e0] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
+                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white font-semibold'
+                    : 'bg-white border-[#d9d9d9] text-[#4a4a4a] hover:border-[#b93f0a] hover:text-[#b93f0a] hover:bg-[#fff5ef]'
                 }`}
               >
                 {pill.label}
@@ -123,7 +123,7 @@ export const FilterBar = ({
             <button
               type="button"
               onClick={onResetFilters}
-              className="px-3 py-1.5 rounded-sm text-xs font-semibold border border-[#f0a783] bg-[#fff5ef] text-[#e35d1e] hover:bg-[#e35d1e] hover:text-white transition-colors flex items-center gap-1"
+              className="px-3 py-1.5 rounded-sm text-xs font-semibold border border-[#d97a4a] bg-[#fff5ef] text-[#b93f0a] hover:bg-[#b93f0a] hover:text-white transition-colors flex items-center gap-1"
             >
               <X className="w-3 h-3" /> Reset Filters
             </button>
@@ -144,8 +144,8 @@ export const FilterBar = ({
                 title="Grid view"
                 className={`p-1.5 rounded-sm border transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
-                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e]'
+                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#b93f0a] hover:text-[#b93f0a]'
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -157,8 +157,8 @@ export const FilterBar = ({
                 title="List view"
                 className={`p-1.5 rounded-sm border transition-colors ${
                   viewMode === 'list'
-                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
-                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e]'
+                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#b93f0a] hover:text-[#b93f0a]'
                 }`}
               >
                 <List className="w-4 h-4" />
@@ -174,20 +174,20 @@ export const FilterBar = ({
         {/* Right: Quick Search Filter + Stock Toggle + Sort By */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 sm:w-48">
-            <Search className="w-3.5 h-3.5 text-[#888888] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#595959] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Filter results..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#e35d1e]"
+              className="w-full pl-8 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#b93f0a]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search query"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#888888] hover:text-[#e35d1e]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#595959] hover:text-[#b93f0a]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -199,7 +199,7 @@ export const FilterBar = ({
             onClick={() => onInStockToggle(!inStockOnly)}
             className={`lg:hidden px-2.5 py-1.5 rounded-sm border text-xs font-semibold transition-colors ${
               inStockOnly
-                ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
                 : 'bg-white border-[#dddddd] text-[#555555]'
             }`}
           >
@@ -217,7 +217,7 @@ export const FilterBar = ({
                 aria-label="Sort and order books"
                 value={ordering}
                 onChange={(e) => onOrderingChange(e.target.value)}
-                className="pl-2.5 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#e35d1e] appearance-none cursor-pointer"
+                className="pl-2.5 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#b93f0a] appearance-none cursor-pointer"
               >
                 <option value="">Default</option>
                 <option value="price">Price: Low to High</option>
@@ -225,7 +225,7 @@ export const FilterBar = ({
                 <option value="title">Title: A to Z</option>
                 <option value="-stock">Highest Stock</option>
               </select>
-              <ArrowUpDown className="w-3 h-3 text-[#777777] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ArrowUpDown className="w-3 h-3 text-[#595959] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
         </div>

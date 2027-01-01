@@ -71,18 +71,18 @@ export const BookGrid = ({
 
     return (
       <div className="bg-white py-14 px-6 text-center rounded-sm border border-[#e5e5e5] my-6">
-        <div className="w-14 h-14 rounded-full bg-[#fff3ec] flex items-center justify-center mx-auto text-[#e35d1e] mb-4">
+        <div className="w-14 h-14 rounded-full bg-[#fff3ec] flex items-center justify-center mx-auto text-[#b93f0a] mb-4">
           <BookX className="w-7 h-7" />
         </div>
         <h3 className="text-lg font-bold text-[#1e1e1e]">No Books Found in Catalog</h3>
-        <p className="text-xs sm:text-sm text-[#666666] mt-2 max-w-md mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#595959] mt-2 max-w-md mx-auto leading-relaxed">
           No books matched your active search query, category, or subcategory filter.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={onResetFilters}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#1e1e1e] bg-white hover:bg-[#fff5ef] hover:text-[#e35d1e] border border-[#dddddd] hover:border-[#e35d1e] rounded-sm transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#1e1e1e] bg-white hover:bg-[#fff5ef] hover:text-[#b93f0a] border border-[#dddddd] hover:border-[#b93f0a] rounded-sm transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Reset Filters</span>

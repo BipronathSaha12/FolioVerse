@@ -173,7 +173,7 @@ function CatalogHome({
               <Link
                 to="/"
                 onClick={() => handleResetFilters()}
-                className="hover:text-[#e35d1e] flex items-center gap-1 transition-colors"
+                className="hover:text-[#b93f0a] flex items-center gap-1 transition-colors"
               >
                 <Home className="w-3.5 h-3.5" />
                 <span>Books</span>
@@ -187,7 +187,7 @@ function CatalogHome({
                       setSubcategoryFilter('');
                       setCurrentPage(1);
                     }}
-                    className="hover:text-[#e35d1e] font-medium transition-colors"
+                    className="hover:text-[#b93f0a] font-medium transition-colors"
                   >
                     {categoryFilter}
                   </Link>
@@ -196,7 +196,7 @@ function CatalogHome({
               {subcategoryFilter && (
                 <>
                   <ChevronRight className="w-3.5 h-3.5 opacity-50" />
-                  <span className="text-[#e35d1e] font-semibold">{subcategoryFilter}</span>
+                  <span className="text-[#b93f0a] font-semibold">{subcategoryFilter}</span>
                 </>
               )}
             </nav>
@@ -219,18 +219,18 @@ function CatalogHome({
                       onClick={fetchBooks}
                       disabled={loading}
                       aria-label="Refresh book catalog"
-                      className="p-1.5 rounded-sm text-[#777777] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+                      className="p-1.5 rounded-sm text-[#595959] hover:text-[#b93f0a] hover:bg-[#fff5ef] transition-colors"
                       title="Refresh books list"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#e35d1e]' : ''}`} />
+                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#b93f0a]' : ''}`} />
                     </button>
                   </div>
-                  <p className="text-xs text-[#777777] mt-1">
+                  <p className="text-xs text-[#595959] mt-1">
                     Curated verified books with real-time stock tracking across Bengali &amp; English editions.
                   </p>
                 </div>
 
-                <div className="text-xs text-[#666666] shrink-0">
+                <div className="text-xs text-[#595959] shrink-0">
                   Page <span className="font-bold text-[#1e1e1e]">{currentPage}</span> of{' '}
                   <span className="font-bold text-[#1e1e1e]">{totalPages || 1}</span>
                 </div>

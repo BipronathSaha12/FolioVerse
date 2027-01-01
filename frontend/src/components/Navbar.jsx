@@ -152,13 +152,13 @@ export const Navbar = ({
           {/* Left: Store Catalog Highlight (Desktop) */}
           <div className="hidden lg:flex items-center gap-3 min-w-[200px]">
             <div className="w-10 h-10 rounded-full bg-[#f5f5f5] border border-[#e5e5e5] flex items-center justify-center shrink-0">
-              <BookOpen className="w-5 h-5 text-[#e35d1e]" />
+              <BookOpen className="w-5 h-5 text-[#b93f0a]" />
             </div>
             <div>
               <div className="text-xs font-bold text-[#1e1e1e]">
                 {bookCount ? bookCount.toLocaleString() : '2,000'}+ Books
               </div>
-              <div className="text-[11px] text-[#777777]">Curated Digital Catalog</div>
+              <div className="text-[11px] text-[#595959]">Curated Digital Catalog</div>
             </div>
           </div>
 
@@ -181,7 +181,7 @@ export const Navbar = ({
               <span className="font-serif font-bold text-xl sm:text-2xl tracking-tight text-[#111111]">
                 FolioVerse
               </span>
-              <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-[#e35d1e]">
+              <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-[#b93f0a]">
                 Bookshop
               </span>
             </div>
@@ -196,14 +196,14 @@ export const Navbar = ({
                   className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-md hover:bg-[#fff5ef] transition-colors text-left"
                   title={isAdmin ? 'Open Admin Dashboard' : isSeller ? 'Open Seller Portal' : 'Open Buyer Dashboard'}
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#fff3ec] text-[#e35d1e] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#fff3ec] text-[#b93f0a] flex items-center justify-center shrink-0">
                     {isAdmin ? <Shield className="w-4 h-4" /> : isSeller ? <Store className="w-4 h-4" /> : <User className="w-4 h-4" />}
                   </div>
                   <div className="leading-tight">
                     <div className="text-xs font-bold text-[#1e1e1e] truncate max-w-[110px]">
                       {user?.username}
                     </div>
-                    <div className="text-[11px] text-[#e35d1e] font-semibold flex items-center gap-1">
+                    <div className="text-[11px] text-[#b93f0a] font-semibold flex items-center gap-1">
                       <CheckCircle2 className="w-2.5 h-2.5" />
                       <span>{isAdmin ? 'Admin' : isSeller ? 'Seller' : 'Buyer'}</span>
                     </div>
@@ -211,7 +211,7 @@ export const Navbar = ({
                 </button>
                 <button
                   onClick={logout}
-                  className="p-2 text-[#666666] hover:text-[#be123c] hover:bg-[#fde8e8] rounded-md transition-colors"
+                  className="p-2 text-[#595959] hover:text-[#be123c] hover:bg-[#fde8e8] rounded-md transition-colors"
                   title="Logout"
                   aria-label="Logout"
                 >
@@ -225,17 +225,17 @@ export const Navbar = ({
                 </div>
                 <div className="leading-tight">
                   <div className="text-xs font-bold text-[#1e1e1e]">Your Account</div>
-                  <div className="flex items-center gap-1 text-[11px] text-[#666666]">
+                  <div className="flex items-center gap-1 text-[11px] text-[#595959]">
                     <button
                       onClick={() => onOpenAuth && onOpenAuth('login', 'buyer')}
-                      className="hover:text-[#e35d1e] font-semibold transition-colors"
+                      className="hover:text-[#b93f0a] font-semibold transition-colors"
                     >
                       Sign In
                     </button>
                     <span>•</span>
                     <button
                       onClick={() => onOpenAuth && onOpenAuth('register', 'buyer')}
-                      className="hover:text-[#e35d1e] font-semibold transition-colors"
+                      className="hover:text-[#b93f0a] font-semibold transition-colors"
                     >
                       Register
                     </button>
@@ -251,14 +251,14 @@ export const Navbar = ({
               aria-label="View Shopping Cart"
             >
               <div className="relative">
-                <ShoppingBag className="w-6 h-6 text-[#222222] group-hover:text-[#e35d1e] transition-colors" />
+                <ShoppingBag className="w-6 h-6 text-[#222222] group-hover:text-[#b93f0a] transition-colors" />
                 <span className="booklab-orange-badge absolute -top-1.5 -right-2 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full text-[10px] font-bold">
                   {totalItems > 9 ? '9+' : totalItems}
                 </span>
               </div>
               <div className="text-left leading-tight">
                 <div className="text-xs font-bold text-[#1e1e1e]">Your Cart</div>
-                <div className="text-[11px] font-semibold text-[#666666]">
+                <div className="text-[11px] font-semibold text-[#595959]">
                   ৳ {subtotal.toFixed(2)}
                 </div>
               </div>
@@ -269,7 +269,7 @@ export const Navbar = ({
           <div className="lg:hidden flex items-center gap-2">
             <button
               onClick={openCart}
-              className="relative p-2 rounded-md border border-[#e5e5e5] bg-white text-[#222222] hover:border-[#e35d1e]"
+              className="relative p-2 rounded-md border border-[#e5e5e5] bg-white text-[#222222] hover:border-[#b93f0a]"
               aria-label="Open Cart"
             >
               <ShoppingBag className="w-4 h-4" />
@@ -290,17 +290,17 @@ export const Navbar = ({
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-md border border-[#e5e5e5] bg-white text-[#222222] hover:border-[#e35d1e]"
+              className="p-2 rounded-md border border-[#e5e5e5] bg-white text-[#222222] hover:border-[#b93f0a]"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5 text-[#e35d1e]" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="w-5 h-5 text-[#b93f0a]" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Tier 2: Full-Width Booklab Orange Navigation Bar (#e35d1e) */}
+      {/* Tier 2: Full-Width Booklab Burnt-Orange Navigation Bar (#b93f0a) */}
       <div className="booklab-nav-bar hidden lg:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-12 gap-4">
@@ -340,12 +340,12 @@ export const Navbar = ({
                   <div className="booklab-dropdown absolute left-0 mt-1.5 w-[500px] rounded-md bg-white border border-[#e5e5e5] shadow-xl p-4 z-50">
                     <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#eeeeee] text-xs font-bold text-[#1e1e1e]">
                       <span className="flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5 text-[#e35d1e]" />
+                        <Tag className="w-3.5 h-3.5 text-[#b93f0a]" />
                         <span>Browse by Genre &amp; Subcategory</span>
                       </span>
                       <button
                         onClick={() => handleCategoryClick('', '')}
-                        className="text-[11px] text-[#e35d1e] hover:underline"
+                        className="text-[11px] text-[#b93f0a] hover:underline"
                       >
                         Show All Books
                       </button>
@@ -356,7 +356,7 @@ export const Navbar = ({
                         <div key={cat.name} className="p-2.5 rounded-md bg-[#fafafa] border border-[#eeeeee]">
                           <button
                             onClick={() => handleCategoryClick(cat.name, '')}
-                            className="w-full text-left font-bold text-xs text-[#1e1e1e] hover:text-[#e35d1e] flex items-center gap-1.5 mb-1.5"
+                            className="w-full text-left font-bold text-xs text-[#1e1e1e] hover:text-[#b93f0a] flex items-center gap-1.5 mb-1.5"
                           >
                             <span>{cat.icon}</span>
                             <span>{cat.name}</span>
@@ -368,8 +368,8 @@ export const Navbar = ({
                                 onClick={() => handleCategoryClick(cat.name, sub)}
                                 className={`w-full text-left text-[11px] block py-0.5 ${
                                   selectedSubcategory === sub
-                                    ? 'text-[#e35d1e] font-bold'
-                                    : 'text-[#555555] hover:text-[#e35d1e]'
+                                    ? 'text-[#b93f0a] font-bold'
+                                    : 'text-[#555555] hover:text-[#b93f0a]'
                                 }`}
                               >
                                 {sub}
@@ -403,7 +403,7 @@ export const Navbar = ({
                         handleCategoryClick('Literature & Novel', '');
                         setLiteratureMenuOpen(false);
                       }}
-                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-semibold hover:bg-[#fff5ef] hover:text-[#e35d1e]"
+                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-semibold hover:bg-[#fff5ef] hover:text-[#b93f0a]"
                     >
                       All Literature &amp; Novels
                     </button>
@@ -412,7 +412,7 @@ export const Navbar = ({
                         handleCategoryClick('Literature & Novel', 'Bengali Literature');
                         setLiteratureMenuOpen(false);
                       }}
-                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-medium hover:bg-[#fff5ef] hover:text-[#e35d1e]"
+                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-medium hover:bg-[#fff5ef] hover:text-[#b93f0a]"
                     >
                       🇧🇩 Bengali Literature
                     </button>
@@ -421,7 +421,7 @@ export const Navbar = ({
                         handleCategoryClick('Literature & Novel', 'English Literature');
                         setLiteratureMenuOpen(false);
                       }}
-                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-medium hover:bg-[#fff5ef] hover:text-[#e35d1e]"
+                      className="w-full text-left px-3 py-2 rounded-sm text-xs font-medium hover:bg-[#fff5ef] hover:text-[#b93f0a]"
                     >
                       🇬🇧 English Literature
                     </button>
@@ -449,7 +449,7 @@ export const Navbar = ({
                     {isAdmin ? 'Admin Dashboard' : isSeller ? 'Seller Dashboard' : 'Buyer Dashboard'}
                   </span>
                   {isAdmin && pendingApprovalCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-white text-[#e35d1e] text-[10px] font-black leading-none">
+                    <span className="px-1.5 py-0.5 rounded-full bg-white text-[#b93f0a] text-[10px] font-black leading-none">
                       {pendingApprovalCount}
                     </span>
                   )}
@@ -473,7 +473,7 @@ export const Navbar = ({
                   onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
                   placeholder="Search books, authors, ISBN..."
                   aria-label="Search books by title, author, or ISBN"
-                  className="w-full pl-3 pr-9 py-1.5 rounded-sm bg-white text-xs text-[#1e1e1e] placeholder-[#888888] border-0 focus:outline-none"
+                  className="w-full pl-3 pr-9 py-1.5 rounded-sm bg-white text-xs text-[#1e1e1e] placeholder-[#595959] border-0 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -525,10 +525,10 @@ export const Navbar = ({
                 className="w-full flex items-center justify-between p-3 rounded-md bg-[#fafafa] border border-[#e5e5e5]"
               >
                 <div className="flex items-center gap-2 text-xs font-bold text-[#1e1e1e]">
-                  <ShoppingBag className="w-4 h-4 text-[#e35d1e]" />
+                  <ShoppingBag className="w-4 h-4 text-[#b93f0a]" />
                   <span>View Shopping Cart ({totalItems})</span>
                 </div>
-                <span className="text-xs font-bold text-[#e35d1e]">৳ {subtotal.toFixed(2)}</span>
+                <span className="text-xs font-bold text-[#b93f0a]">৳ {subtotal.toFixed(2)}</span>
               </button>
 
               {isAuthenticated && (
@@ -546,7 +546,7 @@ export const Navbar = ({
                       if (onOpenBuyerDashboard) onOpenBuyerDashboard();
                     }
                   }}
-                  className="w-full flex items-center justify-center gap-2 p-2.5 rounded-md bg-[#fff5ef] border border-[#f0a783] text-[#e35d1e] font-bold text-xs"
+                  className="w-full flex items-center justify-center gap-2 p-2.5 rounded-md bg-[#fff5ef] border border-[#d97a4a] text-[#b93f0a] font-bold text-xs"
                 >
                   {isAdmin ? <Shield className="w-4 h-4" /> : isSeller ? <Store className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
                   <span>{isAdmin ? 'Admin Dashboard' : isSeller ? 'Seller Dashboard' : 'Buyer Dashboard'}</span>
@@ -563,7 +563,7 @@ export const Navbar = ({
                       onClick={() => handleCategoryClick(cat.name, '')}
                       className={`p-2.5 rounded-md border text-left text-xs font-semibold ${
                         selectedCategory === cat.name
-                          ? 'bg-[#fff5ef] border-[#e35d1e] text-[#e35d1e]'
+                          ? 'bg-[#fff5ef] border-[#b93f0a] text-[#b93f0a]'
                           : 'bg-white border-[#e5e5e5] text-[#333333]'
                       }`}
                     >
@@ -581,7 +581,7 @@ export const Navbar = ({
                   }}
                   className="flex items-center justify-center gap-1.5 py-2.5 rounded-md border border-[#dddddd] text-xs font-semibold text-[#333333]"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#e35d1e]" /> Contact
+                  <Mail className="w-3.5 h-3.5 text-[#b93f0a]" /> Contact
                 </button>
 
                 {isAuthenticated ? (
