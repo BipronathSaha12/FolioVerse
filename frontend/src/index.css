@@ -154,28 +154,38 @@
   color: #1e1e1e !important;
 }
 
-/* Solid CTA Buttons keep pure white ink */
+/* Solid CTA Buttons & Colored Badges keep pure white ink */
+.booklab-orange-bar,
 .btn-dark-cta,
 .btn-orange-cta,
+.bg-\[\#b93f0a\],
+.bg-\[\#111111\],
+.bg-\[\#E2136E\],
+.bg-\[\#F7931E\],
+.bg-\[\#8C3494\],
 .bg-emerald-800,
 .bg-emerald-700,
 .bg-emerald-600,
+.text-white.bg-emerald-500,
 .text-white.bg-emerald-600,
 .text-white.bg-emerald-700,
 .text-white.bg-emerald-800,
 .text-white.bg-teal-600,
 .text-white.bg-teal-700,
+.text-white.bg-cyan-500,
 .text-white.bg-cyan-600,
 .text-white.bg-blue-600,
 .text-white.bg-indigo-600,
 .text-white.bg-purple-600,
 .text-white.bg-amber-600,
+.text-white.bg-rose-500,
 .text-white.bg-rose-600,
 .text-white[class*="bg-gradient-to-"],
 span.bg-emerald-700 {
   color: #ffffff !important;
 }
 
+.booklab-orange-bar,
 .btn-orange-cta,
 .bg-emerald-800 {
   background-color: var(--color-primary) !important;
@@ -278,8 +288,11 @@ span.bg-emerald-700 {
 
 .booklab-nav-bar a:hover,
 .booklab-nav-bar > div > div > div > button:hover,
+.booklab-orange-bar:hover,
 .btn-dark-cta:hover,
 .btn-orange-cta:hover,
+.bg-\[\#b93f0a\]:hover,
+.hover\:bg-\[\#b93f0a\]:hover,
 .bg-emerald-800:hover,
 .bg-emerald-700:hover,
 .bg-emerald-600:hover,

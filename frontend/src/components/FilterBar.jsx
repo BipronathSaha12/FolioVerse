@@ -70,7 +70,7 @@ export const FilterBar = ({
           }}
           className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
             !categoryFilter
-              ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+              ? 'btn-orange-cta border-[#b93f0a]'
               : 'bg-white border-[#e5e5e5] text-[#444444]'
           }`}
         >
@@ -85,7 +85,7 @@ export const FilterBar = ({
             }}
             className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
               categoryFilter === cat
-                ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                ? 'btn-orange-cta border-[#b93f0a]'
                 : 'bg-white border-[#e5e5e5] text-[#444444]'
             }`}
           >
@@ -110,7 +110,7 @@ export const FilterBar = ({
                 }}
                 className={`px-3 py-1.5 rounded-sm text-xs font-medium border transition-colors ${
                   active
-                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white font-semibold'
+                    ? 'btn-orange-cta border-[#b93f0a] font-semibold'
                     : 'bg-white border-[#d9d9d9] text-[#4a4a4a] hover:border-[#b93f0a] hover:text-[#b93f0a] hover:bg-[#fff5ef]'
                 }`}
               >
@@ -144,7 +144,7 @@ export const FilterBar = ({
                 title="Grid view"
                 className={`p-1.5 rounded-sm border transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                    ? 'btn-orange-cta border-[#b93f0a]'
                     : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#b93f0a] hover:text-[#b93f0a]'
                 }`}
               >
@@ -157,7 +157,7 @@ export const FilterBar = ({
                 title="List view"
                 className={`p-1.5 rounded-sm border transition-colors ${
                   viewMode === 'list'
-                    ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                    ? 'btn-orange-cta border-[#b93f0a]'
                     : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#b93f0a] hover:text-[#b93f0a]'
                 }`}
               >
@@ -199,7 +199,7 @@ export const FilterBar = ({
             onClick={() => onInStockToggle(!inStockOnly)}
             className={`lg:hidden px-2.5 py-1.5 rounded-sm border text-xs font-semibold transition-colors ${
               inStockOnly
-                ? 'bg-[#b93f0a] border-[#b93f0a] text-white'
+                ? 'btn-orange-cta border-[#b93f0a]'
                 : 'bg-white border-[#dddddd] text-[#555555]'
             }`}
           >

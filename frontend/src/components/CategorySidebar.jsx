@@ -42,7 +42,7 @@ export const CategorySidebar = ({
     <aside aria-label="Bookstore categories and filters" className="space-y-6">
       {/* Booklab Orange-Header Categories Widget */}
       <div className="bg-white border border-[#e5e5e5] rounded-md overflow-hidden shadow-2xs">
-        <div className="bg-[#b93f0a] px-4 py-3 text-white font-bold text-sm tracking-wide">
+        <div className="booklab-orange-bar bg-[#b93f0a] px-4 py-3 text-white font-bold text-sm tracking-wide">
           All Categories
         </div>
 
