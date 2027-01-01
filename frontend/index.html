@@ -2,27 +2,77 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236366f1'><path d='M12 3L1 9l11 6 9-4.91V17h2V9M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z'/></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FolioVerse | Modern Book Store REST API & Catalog</title>
-    <meta name="description" content="FolioVerse - High performance Book Store REST API powered by Django REST Framework and React with live searching, author filtering, and token authentication." />
-    <!-- Google Fonts (Non-blocking asynchronous load) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>FolioVerse | Literary Bookshop &amp; Online Book Catalog</title>
+    <meta
+      name="description"
+      content="Explore 2,000+ curated books at FolioVerse Digital Bookshop across Bengali &amp; English Literature, Science, Technology, Fiction, and Music with live stock and instant checkout."
+    />
+    <meta
+      name="keywords"
+      content="FolioVerse, online bookshop, Bengali literature books, English classics, science books, technology books, fiction novels, buy books Bangladesh"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#195d10" />
+    <link rel="canonical" href="https://folio-verse-three.vercel.app/" />
+
+    <!-- Open Graph -->
+    <meta property="og:site_name" content="FolioVerse" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="FolioVerse | Literary Bookshop &amp; Online Book Catalog" />
+    <meta
+      property="og:description"
+      content="Curated books across Bengali &amp; English Literature, Science, Technology, Fiction, and Music with live stock tracking and bKash/Nagad/Rocket/COD checkout."
+    />
+    <meta property="og:url" content="https://folio-verse-three.vercel.app/" />
+    <meta property="og:image" content="https://folio-verse-three.vercel.app/favicon.svg" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FolioVerse | Literary Bookshop &amp; Online Book Catalog" />
+    <meta
+      name="twitter:description"
+      content="Curated books across Literature, Science, Technology, Fiction, and Music with real-time stock and fast delivery."
+    />
+    <meta name="twitter:image" content="https://folio-verse-three.vercel.app/favicon.svg" />
+
+    <!-- Fallback Schema.org Structured Data prior to JS hydration -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BookStore",
+        "name": "FolioVerse Bookshop",
+        "url": "https://folio-verse-three.vercel.app/",
+        "email": "contact@folioverse.com",
+        "telephone": "+8801559503222",
+        "priceRange": "৳৳",
+        "description": "Curated digital bookshop for Bengali & English Literature, Science, Technology, Fiction, and Music.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://folio-verse-three.vercel.app/?search={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+
+    <!-- Google Fonts: Lora (Editorial Serif), Plus Jakarta Sans (Body), JetBrains Mono (Code/ISBN) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
         rel="stylesheet"
       />
     </noscript>
   </head>
-  <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white min-h-screen">
+  <body class="bg-[#faf8f5] text-[#1c231f] font-sans antialiased selection:bg-[#195d10] selection:text-white min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

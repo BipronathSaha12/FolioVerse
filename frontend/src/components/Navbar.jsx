@@ -146,17 +146,35 @@ export const Navbar = ({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/95 backdrop-blur-xl transition-all">
+      {/* Bookish Top Utility Strip */}
+      <div className="bookish-top-strip hidden md:block text-[11px] py-1.5 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <p className="font-medium tracking-wide">
+            Welcome to FolioVerse — Literary Bookshop &amp; Digital Catalog
+          </p>
+          <div className="flex items-center gap-4">
+            <a href="mailto:contact@folioverse.com" className="hover:underline font-medium">
+              contact@folioverse.com
+            </a>
+            <span className="opacity-50">|</span>
+            <a href="tel:+8801559503222" className="hover:underline font-mono">
+              +8801559503222
+            </a>
+          </div>
+        </div>
+      </div>
+
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
           {/* Logo & Branding (Left) */}
           <Link
             to="/"
-            className="flex items-center gap-2 sm:gap-3 group focus:outline-none focus:ring-2 focus:ring-cyan-500 rounded-2xl p-1 shrink-0"
+            className="flex items-center gap-2 sm:gap-3 group focus:outline-none focus:ring-2 focus:ring-emerald-600 rounded-2xl p-1 shrink-0"
           >
             <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl overflow-hidden border border-slate-700/80 shadow-sm shrink-0">
               <img
                 src={folioverseLogo}
-                alt="FolioVerse Logo"
+                alt="FolioVerse Bookshop Logo"
                 width={40}
                 height={40}
                 decoding="async"
@@ -166,26 +184,26 @@ export const Navbar = ({
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base sm:text-xl tracking-tight text-white truncate">
+                <span className="font-serif font-bold text-base sm:text-xl tracking-tight text-white truncate">
                   FolioVerse
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 tracking-wide shrink-0">
-                  Shop
+                  Bookshop
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-slate-400 truncate hidden min-[380px]:inline">Buy &amp; Sell</span>
+                <span className="text-slate-400 truncate hidden min-[380px]:inline">Curated Editions</span>
                 <span className="text-slate-500 hidden min-[480px]:inline">•</span>
-                <span className="text-cyan-400 font-semibold hidden min-[480px]:inline">
+                <span className="text-emerald-400 font-semibold hidden min-[480px]:inline">
                   {bookCount ? bookCount.toLocaleString() : '2,000'} In Stock
                 </span>
               </div>
             </div>
           </Link>
 
-          {/* Desktop Decongested Navigation Links (Center) */}
-          <nav className="hidden lg:flex items-center gap-2 xl:gap-3">
+          {/* Desktop Navigation Links (Center) */}
+          <nav aria-label="Primary bookstore navigation" className="hidden lg:flex items-center gap-2 xl:gap-3">
             {/* Catalog Mega-Dropdown */}
             <div className="relative">
               <button

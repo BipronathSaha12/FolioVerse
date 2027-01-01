@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { SeoHead } from '../components/SeoHead';
 import {
   ShoppingBag,
   Trash2,
@@ -36,6 +37,12 @@ export const CartPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <SeoHead
+        title="Shopping Cart | FolioVerse Bookshop"
+        description="Review your selected books and proceed to secure checkout."
+        canonicalPath="/cart"
+        robots="noindex, nofollow"
+      />
       {/* Breadcrumb Header */}
       <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-800">
         <div>

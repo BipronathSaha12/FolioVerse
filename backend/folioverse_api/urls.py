@@ -2,6 +2,9 @@ from django.contrib import admin
 from django.urls import path, include
 from django.db import connection
 from django.core.cache import cache
+from django.http import HttpResponse
+from xml.sax.saxutils import escape
+from urllib.parse import quote_plus
 from rest_framework.response import Response
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
@@ -124,11 +127,73 @@ def seed_database_api(request):
         }, status=500)
 
 
+SITEMAP_CACHE_KEY = 'folioverse:seo:sitemap_xml'
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def sitemap_xml_api(request):
+    """
+    Dynamic XML Sitemap for search engine crawlers covering the home storefront,
+    category landing views, and individual book detail pages.
+    """
+    cached_xml = cache.get(SITEMAP_CACHE_KEY)
+    if cached_xml:
+        response = HttpResponse(cached_xml, content_type='application/xml; charset=utf-8')
+        response['Cache-Control'] = 'public, max-age=3600'
+        return response
+
+    frontend_origin = getattr(
+        settings, 'FRONTEND_CANONICAL_ORIGIN', 'https://folio-verse-three.vercel.app'
+    ).rstrip('/')
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        f'  <url><loc>{escape(frontend_origin)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>',
+    ]
+
+    for cat_key, _ in Book.CATEGORY_CHOICES:
+        encoded_cat = quote_plus(cat_key)
+        lines.append(
+            f'  <url><loc>{escape(frontend_origin)}/?category={encoded_cat}</loc>'
+            '<changefreq>daily</changefreq><priority>0.9</priority></url>'
+        )
+
+    for book_id, updated_at in Book.objects.order_by('-id').values_list('id', 'updated_at')[:5000]:
+        lastmod = updated_at.strftime('%Y-%m-%d') if updated_at else ''
+        lastmod_tag = f'<lastmod>{lastmod}</lastmod>' if lastmod else ''
+        lines.append(
+            f'  <url><loc>{escape(frontend_origin)}/books/{book_id}</loc>'
+            f'{lastmod_tag}<changefreq>weekly</changefreq><priority>0.8</priority></url>'
+        )
+
+    lines.append('</urlset>')
+    xml_payload = '\n'.join(lines)
+    cache.set(SITEMAP_CACHE_KEY, xml_payload, timeout=3600)
+
+    response = HttpResponse(xml_payload, content_type='application/xml; charset=utf-8')
+    response['Cache-Control'] = 'public, max-age=3600'
+    return response
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def robots_txt_api(request):
+    """Robots directive for backend API host (prevents indexing raw API endpoints)."""
+    body = "User-agent: *\nDisallow: /api/\nDisallow: /admin/\nAllow: /sitemap.xml\n"
+    return HttpResponse(body, content_type='text/plain; charset=utf-8')
+
+
 urlpatterns = [
     # Root API overview and production health/readiness probes
     path('', api_root, name='root-overview'),
     path('health/', health_check_api, name='root-health'),
     path('healthz/', health_check_api, name='root-healthz'),
+    path('sitemap.xml', sitemap_xml_api, name='root-sitemap'),
+    path('robots.txt', robots_txt_api, name='root-robots'),
     path('admin/', admin.site.urls),
 
     # Automated 1-Click Database Seeding (No paid shell needed)

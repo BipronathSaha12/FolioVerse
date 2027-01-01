@@ -57,9 +57,9 @@ export const FilterBar = ({
             onCategoryChange('');
             onSubcategoryChange('');
           }}
-          className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+          className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
             !categoryFilter
-              ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-md'
+              ? 'bg-emerald-800 text-white shadow-xs'
               : 'bg-slate-900/80 text-slate-400 hover:text-white border border-slate-800'
           }`}
         >
@@ -73,9 +73,9 @@ export const FilterBar = ({
               onCategoryChange(cat);
               onSubcategoryChange('');
             }}
-            className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
               categoryFilter === cat
-                ? 'bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 shadow-sm'
+                ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 shadow-xs'
                 : 'bg-slate-900/80 text-slate-300 hover:text-white border border-slate-800'
             }`}
           >

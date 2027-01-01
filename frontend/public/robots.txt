@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /books/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /dashboard/
+
+Sitemap: https://folio-verse-three.vercel.app/sitemap.xml
+Sitemap: https://folio-verse-three.vercel.app/sitemap-books.xml

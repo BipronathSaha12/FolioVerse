@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/api';
 import { MfsGatewayModal } from '../components/MfsGatewayModal';
+import { SeoHead } from '../components/SeoHead';
 import {
   ShieldCheck,
   Truck,
@@ -222,6 +223,12 @@ export const CheckoutPage = ({ onOrderPlaced, addToast }) => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <SeoHead
+        title="Secure Checkout | FolioVerse Bookshop"
+        description="Complete your FolioVerse order with bKash, Nagad, Rocket, or Cash on Delivery."
+        canonicalPath="/checkout"
+        robots="noindex, nofollow"
+      />
       {/* Header */}
       <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-800">
         <div>

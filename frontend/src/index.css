@@ -3,9 +3,11 @@
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
     --font-mono: 'JetBrains Mono', monospace;
-    --color-primary: #0f766e;
-    --color-secondary: #4338ca;
+    --color-primary: #195d10;
+    --color-secondary: #166534;
+    --color-accent: #b45309;
   }
 
   html {
@@ -22,19 +24,23 @@
   }
 }
 
+.font-serif {
+  font-family: var(--font-serif);
+}
+
 /* ============================================================
-   THEME: BRIGHT (WARM PAPER EDITORIAL — DEFAULT)
-   Soft low-glare daylight surface with accessible dark ink accents
+   THEME: BRIGHT (BOOKISH LITERARY EDITORIAL — DEFAULT)
+   Classic bookstore parchment (#faf8f5) + forest emerald (#195d10)
    ============================================================ */
 [data-theme="bright"], body.theme-bright {
-  background-color: #f6f4ef;
-  color: #18181b;
+  background-color: #faf8f5;
+  color: #1c231f;
   background-image: none;
 }
 
 [data-theme="bright"] .bg-slate-950,
 body.theme-bright .bg-slate-950 {
-  background-color: #f6f4ef !important;
+  background-color: #faf8f5 !important;
 }
 
 [data-theme="bright"] .bg-slate-950\/95,
@@ -45,7 +51,7 @@ body.theme-bright .bg-slate-950\/95,
 body.theme-bright .bg-slate-950\/90,
 body.theme-bright .bg-slate-950\/85,
 body.theme-bright .bg-slate-950\/80 {
-  background-color: rgba(246, 244, 239, 0.94) !important;
+  background-color: rgba(250, 248, 245, 0.96) !important;
 }
 
 [data-theme="bright"] .bg-slate-900,
@@ -61,26 +67,23 @@ body.theme-bright .bg-slate-900\/90,
 body.theme-bright .bg-slate-900\/80,
 body.theme-bright .bg-slate-900\/60,
 body.theme-bright .bg-slate-850 {
-  background-color: rgba(255, 255, 255, 0.96) !important;
+  background-color: rgba(255, 255, 255, 0.98) !important;
 }
 
 [data-theme="bright"] .bg-slate-800,
 [data-theme="bright"] .bg-slate-800\/60,
 body.theme-bright .bg-slate-800,
 body.theme-bright .bg-slate-800\/60 {
-  background-color: #ebe7de !important;
+  background-color: #f2ede3 !important;
 }
 
 [data-theme="bright"] .bg-emerald-950\/50,
 [data-theme="bright"] .bg-emerald-900\/60,
-body.theme-bright .bg-emerald-950\/50,
-body.theme-bright .bg-emerald-900\/60 {
-  background-color: #ecfdf5 !important;
-}
-
 [data-theme="bright"] .bg-cyan-950\/80,
+body.theme-bright .bg-emerald-950\/50,
+body.theme-bright .bg-emerald-900\/60,
 body.theme-bright .bg-cyan-950\/80 {
-  background-color: #f0fdfa !important;
+  background-color: #eef5ed !important;
 }
 
 [data-theme="bright"] .border-slate-800,
@@ -93,25 +96,45 @@ body.theme-bright .border-slate-800\/80,
 body.theme-bright .border-slate-800\/60,
 body.theme-bright .border-slate-700,
 body.theme-bright .border-slate-700\/80 {
-  border-color: #e4dfd5 !important;
+  border-color: #e2ddd3 !important;
 }
 
-/* Crisp readable ink typography on Warm Paper */
+/* Crisp Editorial Typography */
 [data-theme="bright"] .text-white,
 [data-theme="bright"] .text-slate-100,
 body.theme-bright .text-white,
 body.theme-bright .text-slate-100 {
-  color: #18181b !important;
+  color: #1c231f !important;
 }
 
-/* Keep solid accent buttons legible with white text */
+/* Preserve white text inside solid dark/emerald CTAs & Bookish top strip/footer */
+[data-theme="bright"] .bookish-top-strip,
+[data-theme="bright"] .bookish-top-strip a,
+[data-theme="bright"] .bookish-top-strip span,
+[data-theme="bright"] .bookish-footer,
+[data-theme="bright"] .bookish-footer h2,
+[data-theme="bright"] .bookish-footer h3,
+[data-theme="bright"] .bookish-footer p,
+[data-theme="bright"] .bookish-footer a,
+[data-theme="bright"] .bookish-footer span,
+body.theme-bright .bookish-top-strip,
+body.theme-bright .bookish-footer {
+  color: #f4f6f4 !important;
+}
+
 [data-theme="bright"] button.bg-gradient-to-r.text-white,
 [data-theme="bright"] a.bg-gradient-to-r.text-white,
+[data-theme="bright"] button.bg-emerald-800.text-white,
+[data-theme="bright"] a.bg-emerald-800.text-white,
+[data-theme="bright"] button.bg-emerald-700.text-white,
 [data-theme="bright"] button.bg-emerald-600.text-white,
 [data-theme="bright"] button.bg-rose-600.text-white,
 [data-theme="bright"] button.bg-cyan-600.text-white,
 body.theme-bright button.bg-gradient-to-r.text-white,
 body.theme-bright a.bg-gradient-to-r.text-white,
+body.theme-bright button.bg-emerald-800.text-white,
+body.theme-bright a.bg-emerald-800.text-white,
+body.theme-bright button.bg-emerald-700.text-white,
 body.theme-bright button.bg-emerald-600.text-white,
 body.theme-bright button.bg-rose-600.text-white,
 body.theme-bright button.bg-cyan-600.text-white {
@@ -120,41 +143,38 @@ body.theme-bright button.bg-cyan-600.text-white {
 
 [data-theme="bright"] .text-slate-200,
 body.theme-bright .text-slate-200 {
-  color: #27272a !important;
+  color: #2c3530 !important;
 }
 
 [data-theme="bright"] .text-slate-300,
 body.theme-bright .text-slate-300 {
-  color: #3f3f46 !important;
+  color: #46504a !important;
 }
 
 [data-theme="bright"] .text-slate-400,
 [data-theme="bright"] .text-slate-500,
 body.theme-bright .text-slate-400,
 body.theme-bright .text-slate-500 {
-  color: #6b7280 !important;
+  color: #667069 !important;
 }
 
-/* Override harsh neon pastel text with calm, high-contrast literary tones */
+/* Map legacy cyan/emerald accents cleanly to Bookish Forest Green (#195d10) */
 [data-theme="bright"] .text-cyan-300,
 [data-theme="bright"] .text-cyan-400,
-body.theme-bright .text-cyan-300,
-body.theme-bright .text-cyan-400 {
-  color: #0f766e !important;
-}
-
 [data-theme="bright"] .text-emerald-300,
 [data-theme="bright"] .text-emerald-400,
+body.theme-bright .text-cyan-300,
+body.theme-bright .text-cyan-400,
 body.theme-bright .text-emerald-300,
 body.theme-bright .text-emerald-400 {
-  color: #047857 !important;
+  color: #195d10 !important;
 }
 
 [data-theme="bright"] .text-indigo-300,
 [data-theme="bright"] .text-indigo-400,
 body.theme-bright .text-indigo-300,
 body.theme-bright .text-indigo-400 {
-  color: #3730a3 !important;
+  color: #1e40af !important;
 }
 
 [data-theme="bright"] .text-amber-300,
@@ -178,21 +198,32 @@ body.theme-bright .text-rose-400 {
   color: #be123c !important;
 }
 
-/* Cover pills remain crisp dark/light overlays over artwork */
+/* Bookish Top Strip & Footer */
+.bookish-top-strip {
+  background-color: #195d10;
+  color: #f4f6f4;
+}
+
+.bookish-footer {
+  background-color: #1f2421;
+  color: #d6dcd8;
+}
+
+/* Cover pills remain crisp over book artwork */
 .cover-pill-dark {
-  background-color: rgba(15, 23, 42, 0.84) !important;
-  color: #f8fafc !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
+  background-color: rgba(25, 34, 28, 0.86) !important;
+  color: #f8faf9 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
 }
 
 .cover-pill-price {
-  background-color: rgba(255, 255, 255, 0.95) !important;
-  color: #065f46 !important;
-  border-color: rgba(16, 185, 129, 0.35) !important;
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #195d10 !important;
+  border-color: rgba(25, 93, 16, 0.25) !important;
 }
 
 [data-theme="purple"] .cover-pill-price {
-  background-color: rgba(15, 23, 42, 0.92) !important;
+  background-color: rgba(15, 24, 20, 0.92) !important;
   color: #34d399 !important;
   border-color: rgba(52, 211, 153, 0.35) !important;
 }
@@ -204,8 +235,8 @@ body.theme-bright input,
 body.theme-bright textarea,
 body.theme-bright select {
   background-color: #ffffff !important;
-  color: #18181b !important;
-  border-color: #d6d3cb !important;
+  color: #1c231f !important;
+  border-color: #d8d2c6 !important;
 }
 
 [data-theme="bright"] input::placeholder,
@@ -218,45 +249,55 @@ body.theme-bright textarea::placeholder {
 [data-theme="bright"] .glass-panel,
 body.theme-bright .glass-panel {
   background: #ffffff !important;
-  border: 1px solid #e4dfd5 !important;
-  box-shadow: 0 2px 12px rgba(24, 24, 27, 0.04);
+  border: 1px solid #e2ddd3 !important;
+  box-shadow: 0 2px 10px rgba(28, 35, 31, 0.04);
 }
 
 [data-theme="bright"] .glass-panel-elevated,
 body.theme-bright .glass-panel-elevated {
   background: #ffffff !important;
-  border: 1px solid #d6d3cb !important;
-  box-shadow: 0 12px 32px rgba(24, 24, 27, 0.08);
+  border: 1px solid #d8d2c6 !important;
+  box-shadow: 0 12px 32px rgba(28, 35, 31, 0.08);
 }
 
 [data-theme="bright"] .glass-card,
 body.theme-bright .glass-card {
   background: #ffffff !important;
-  border: 1px solid #e4dfd5 !important;
-  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.03);
+  border: 1px solid #e2ddd3 !important;
+  box-shadow: 0 2px 8px rgba(28, 35, 31, 0.03);
 }
 
 [data-theme="bright"] .glass-card:hover,
 body.theme-bright .glass-card:hover {
   background: #ffffff !important;
-  border-color: #0f766e !important;
+  border-color: #195d10 !important;
   transform: translateY(-2px);
-  box-shadow: 0 12px 24px -8px rgba(15, 118, 110, 0.14);
+  box-shadow: 0 12px 24px -8px rgba(25, 93, 16, 0.14);
 }
 
 /* ============================================================
-   THEME: MIDNIGHT INK (CALM DARK MODE)
-   Restful slate-navy tones without harsh electric neon
+   THEME: MIDNIGHT LIBRARY (CALM DARK MODE)
+   Restful dark forest-slate tones without neon glare
    ============================================================ */
 [data-theme="purple"], body.theme-purple {
-  background-color: #0f141e;
-  color: #f1f5f9;
+  background-color: #0e1512;
+  color: #f0f4f1;
   background-image: none;
+}
+
+[data-theme="purple"] .bookish-top-strip {
+  background-color: #123910;
+  border-bottom: 1px solid #1f4f1b;
+}
+
+[data-theme="purple"] .bookish-footer {
+  background-color: #0a100d;
+  border-top: 1px solid #1e2d26;
 }
 
 [data-theme="purple"] .bg-slate-950,
 body.theme-purple .bg-slate-950 {
-  background-color: #0f141e !important;
+  background-color: #0e1512 !important;
 }
 
 [data-theme="purple"] .bg-slate-950\/95,
@@ -267,12 +308,12 @@ body.theme-purple .bg-slate-950\/95,
 body.theme-purple .bg-slate-950\/90,
 body.theme-purple .bg-slate-950\/85,
 body.theme-purple .bg-slate-950\/80 {
-  background-color: rgba(15, 20, 30, 0.94) !important;
+  background-color: rgba(14, 21, 18, 0.95) !important;
 }
 
 [data-theme="purple"] .bg-slate-900,
 body.theme-purple .bg-slate-900 {
-  background-color: #161d2b !important;
+  background-color: #151f1a !important;
 }
 
 [data-theme="purple"] .bg-slate-900\/90,
@@ -283,51 +324,51 @@ body.theme-purple .bg-slate-900\/90,
 body.theme-purple .bg-slate-900\/80,
 body.theme-purple .bg-slate-900\/60,
 body.theme-purple .bg-slate-850 {
-  background-color: rgba(22, 29, 43, 0.92) !important;
+  background-color: rgba(21, 31, 26, 0.94) !important;
 }
 
 [data-theme="purple"] .bg-slate-800,
 body.theme-purple .bg-slate-800 {
-  background-color: #1f293d !important;
+  background-color: #1e2c25 !important;
 }
 
 [data-theme="purple"] .border-slate-800,
 [data-theme="purple"] .border-slate-800\/80,
 body.theme-purple .border-slate-800,
 body.theme-purple .border-slate-800\/80 {
-  border-color: #253047 !important;
+  border-color: #24352d !important;
 }
 
 [data-theme="purple"] .border-slate-700,
 [data-theme="purple"] .border-slate-700\/80,
 body.theme-purple .border-slate-700,
 body.theme-purple .border-slate-700\/80 {
-  border-color: #334155 !important;
+  border-color: #2f453b !important;
 }
 
 [data-theme="purple"] .text-white,
 body.theme-purple .text-white {
-  color: #f8fafc !important;
+  color: #f4f7f5 !important;
 }
 
 [data-theme="purple"] .text-slate-100,
 body.theme-purple .text-slate-100 {
-  color: #f1f5f9 !important;
+  color: #eaf0ec !important;
 }
 
 [data-theme="purple"] .text-slate-200,
 body.theme-purple .text-slate-200 {
-  color: #e2e8f0 !important;
+  color: #d6e0d9 !important;
 }
 
 [data-theme="purple"] .text-slate-300,
 body.theme-purple .text-slate-300 {
-  color: #cbd5e1 !important;
+  color: #b7c6bc !important;
 }
 
 [data-theme="purple"] .text-slate-400,
 body.theme-purple .text-slate-400 {
-  color: #94a3b8 !important;
+  color: #8b9d91 !important;
 }
 
 [data-theme="purple"] input,
@@ -336,35 +377,35 @@ body.theme-purple .text-slate-400 {
 body.theme-purple input,
 body.theme-purple textarea,
 body.theme-purple select {
-  background-color: #111827 !important;
-  color: #f8fafc !important;
-  border-color: #334155 !important;
+  background-color: #101915 !important;
+  color: #f4f7f5 !important;
+  border-color: #2f453b !important;
 }
 
 [data-theme="purple"] .glass-panel,
 body.theme-purple .glass-panel {
-  background: #161d2b !important;
-  border: 1px solid #253047 !important;
+  background: #151f1a !important;
+  border: 1px solid #24352d !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="purple"] .glass-panel-elevated,
 body.theme-purple .glass-panel-elevated {
-  background: #1a2233 !important;
-  border: 1px solid #334155 !important;
+  background: #19251f !important;
+  border: 1px solid #2f453b !important;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
 [data-theme="purple"] .glass-card,
 body.theme-purple .glass-card {
-  background: #161d2b !important;
-  border: 1px solid #253047 !important;
+  background: #151f1a !important;
+  border: 1px solid #24352d !important;
 }
 
 [data-theme="purple"] .glass-card:hover,
 body.theme-purple .glass-card:hover {
-  background: #1b2436 !important;
-  border-color: #2dd4bf !important;
+  background: #1a2720 !important;
+  border-color: #34d399 !important;
   transform: translateY(-2px);
   box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.45);
 }
@@ -389,18 +430,18 @@ body.theme-purple .glass-card:hover {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6d3cb;
+  background: #d5cfc3;
   border-radius: 9999px;
 }
 
 [data-theme="purple"] ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #2f453b;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: #b5ae9f;
 }
 
 [data-theme="purple"] ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #405c4f;
 }

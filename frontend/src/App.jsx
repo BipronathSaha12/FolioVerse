@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider, useCart } from './context/CartContext';
@@ -10,6 +10,7 @@ import { FilterBar } from './components/FilterBar';
 import { BookGrid } from './components/BookGrid';
 import { Pagination } from './components/Pagination';
 import { ToastContainer } from './components/Toast';
+import { SeoHead } from './components/SeoHead';
 import { RefreshCw, BookOpen, Mail, Phone } from 'lucide-react';
 
 // Lazy-loaded routes and modals for fast initial bundle delivery
@@ -72,8 +73,68 @@ function CatalogHome({
   handleSeedDatabase,
   isSeeding,
 }) {
+  const seoTitle = categoryFilter
+    ? `${subcategoryFilter || categoryFilter} Books | FolioVerse Bookshop`
+    : 'FolioVerse | Literary Bookshop & Online Book Catalog';
+
+  const seoDescription = categoryFilter
+    ? `Browse ${totalBooks || ''} curated ${subcategoryFilter || categoryFilter} books at FolioVerse Digital Bookshop with live stock and fast checkout.`
+    : 'Explore 2,000+ curated books at FolioVerse Digital Bookshop across Bengali & English Literature, Science, Technology, Fiction, and Music with live stock and instant checkout.';
+
+  const canonicalPath = categoryFilter
+    ? `/?category=${encodeURIComponent(categoryFilter)}`
+    : '/';
+
+  const homeSchemas = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://folio-verse-three.vercel.app';
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BookStore',
+        name: 'FolioVerse Bookshop',
+        url: `${origin}/`,
+        email: 'contact@folioverse.com',
+        telephone: '+8801559503222',
+        priceRange: '৳৳',
+        description: seoDescription,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${origin}/?search={search_term_string}`,
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: seoTitle,
+        description: seoDescription,
+        url: `${origin}${canonicalPath}`,
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: books.length,
+          itemListElement: books.slice(0, 10).map((b, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            url: `${origin}/books/${b.id}`,
+            name: b.title,
+          })),
+        },
+      },
+    ];
+  }, [books, seoTitle, seoDescription, canonicalPath]);
+
   return (
     <main className="flex-1">
+      <SeoHead
+        title={seoTitle}
+        description={seoDescription}
+        canonicalPath={canonicalPath}
+        jsonLd={homeSchemas}
+      />
+
       {/* Bookstore Hero Section */}
       <HeroSection
         totalBooks={totalBooks}
@@ -92,32 +153,33 @@ function CatalogHome({
       />
 
       {/* Catalog Section */}
-      <section id="catalog" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-20">
+      <section id="catalog" aria-labelledby="catalog-heading" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 pb-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
-                <BookOpen className="w-6 h-6 text-cyan-400" />
-                <span>Available Books Catalog</span>
+              <h2 id="catalog-heading" className="font-serif text-xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
+                <BookOpen className="w-6 h-6 text-emerald-400" />
+                <span>{categoryFilter ? `${categoryFilter} Catalog` : 'Available Books Catalog'}</span>
               </h2>
               <button
                 onClick={fetchBooks}
                 disabled={loading}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors"
-                title="Refresh books list from PostgreSQL"
+                aria-label="Refresh book catalog"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-colors"
+                title="Refresh books list"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
               </button>
             </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Browse, buy, and inspect verified books with live stock and multi-language support.
+              Browse, buy, and inspect verified books with live stock and multi-language editions.
             </p>
           </div>
 
           {/* Pagination & Active Filter Status */}
           <div className="flex items-center gap-3 text-xs text-slate-400">
             {categoryFilter && (
-              <div className="px-2.5 py-1 rounded-lg bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 font-semibold">
+              <div className="px-2.5 py-1 rounded-lg bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 font-semibold">
                 {categoryFilter} {subcategoryFilter ? `• ${subcategoryFilter}` : ''}
               </div>
             )}
@@ -196,6 +258,7 @@ function CatalogHome({
 function FolioVerseContent() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, isAdmin } = useAuth();
   const { addToCart, isCartOpen, toastMessage } = useCart();
 
@@ -203,16 +266,30 @@ function FolioVerseContent() {
   const [books, setBooks] = useState([]);
   const [totalBooks, setTotalBooks] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1));
   const [loading, setLoading] = useState(true);
 
-  // Search & Taxonomy Filter states
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [subcategoryFilter, setSubcategoryFilter] = useState('');
+  // Search & Taxonomy Filter states initialized from URL search params for crawlability & bookmarks
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('search') || '');
+  const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get('category') || '');
+  const [subcategoryFilter, setSubcategoryFilter] = useState(() => searchParams.get('subcategory') || '');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [ordering, setOrdering] = useState('');
+
+  // Sync URL query params when user navigates via semantic <Link to="/?category=..."> links
+  useEffect(() => {
+    if (location.pathname !== '/') return;
+    const urlCat = searchParams.get('category') || '';
+    const urlSub = searchParams.get('subcategory') || '';
+    const urlSearch = searchParams.get('search') || '';
+    if (urlCat) setCategoryFilter(urlCat);
+    if (urlSub) setSubcategoryFilter(urlSub);
+    if (urlSearch) {
+      setSearchQuery(urlSearch);
+      setDebouncedSearch(urlSearch);
+    }
+  }, [location.pathname, searchParams]);
 
   // Health & connection state
   const [apiConnected, setApiConnected] = useState(true);
@@ -335,11 +412,15 @@ function FolioVerseContent() {
   // Reset all filters
   const handleResetFilters = () => {
     setSearchQuery('');
+    setDebouncedSearch('');
     setCategoryFilter('');
     setSubcategoryFilter('');
     setInStockOnly(false);
     setOrdering('');
     setCurrentPage(1);
+    if (location.search) {
+      navigate('/', { replace: true });
+    }
   };
 
   // Require Auth guard
@@ -611,58 +692,76 @@ function FolioVerseContent() {
         )}
       </Suspense>
 
-      {/* Professional Bookstore Footer */}
-      <footer className="border-t border-slate-800/80 bg-slate-950/95 pt-8 pb-7">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-5 text-xs text-slate-400">
-            {/* Brand & Mission */}
-            <div className="max-w-lg text-center md:text-left space-y-1.5">
-              <div className="flex items-center justify-center md:justify-start gap-2">
-                <Link to="/" className="font-extrabold text-white text-base bg-gradient-to-r from-white via-cyan-200 to-emerald-300 bg-clip-text text-transparent">
-                  FolioVerse
+      {/* Classic Bookish Editorial Footer */}
+      <footer className="bookish-footer border-t border-slate-800/80 pt-10 pb-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-xs">
+            {/* Brand & Literary Mission */}
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Link to="/" className="font-serif font-bold text-white text-lg tracking-tight">
+                  FolioVerse Bookshop
                 </Link>
-                <span className="text-slate-600">•</span>
-                <span className="text-slate-300 font-medium">Digital Book Shop</span>
               </div>
-              <p className="text-slate-400 text-xs leading-relaxed">
-                Science, Technology, Fiction, Bengali & English Literature, and Music. Curated books delivered seamlessly with real-time inventory.
+              <p className="text-xs leading-relaxed opacity-80 max-w-sm">
+                Curated Bengali &amp; English Literature, Science, Technology, Fiction, and Music editions with verified live inventory and fast delivery.
               </p>
             </div>
 
+            {/* Crawlable Book Departments */}
+            <div>
+              <h3 className="font-serif font-bold text-sm text-white mb-3">Book Departments</h3>
+              <ul className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs opacity-90">
+                {[
+                  { label: 'Literature & Novel', cat: 'Literature & Novel' },
+                  { label: 'Science', cat: 'Science' },
+                  { label: 'Technology', cat: 'Technology' },
+                  { label: 'Fiction', cat: 'Fiction' },
+                  { label: 'Music', cat: 'Music' },
+                  { label: 'All Books', cat: '' },
+                ].map((dept) => (
+                  <li key={dept.label}>
+                    <Link
+                      to={dept.cat ? `/?category=${encodeURIComponent(dept.cat)}` : '/'}
+                      onClick={() => {
+                        setCategoryFilter(dept.cat);
+                        setSubcategoryFilter('');
+                        setCurrentPage(1);
+                      }}
+                      className="hover:underline"
+                    >
+                      {dept.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             {/* Direct Contact Info */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-6 bg-slate-900/60 border border-slate-800/80 px-4 py-3 rounded-2xl text-xs w-full sm:w-auto justify-center">
-              <a
-                href="tel:+8801559503222"
-                className="flex items-center gap-2.5 text-slate-300 hover:text-emerald-400 transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
-                  <Phone className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-300 block uppercase font-semibold tracking-wider">Call Us</span>
-                  <span className="font-mono text-slate-200 font-semibold text-xs sm:text-sm">+8801559503222</span>
-                </div>
-              </a>
-
-              <div className="hidden sm:block w-px h-8 bg-slate-800"></div>
-
-              <a
-                href="mailto:contact@folioverse.com"
-                className="flex items-center gap-2.5 text-slate-300 hover:text-cyan-400 transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-300 block uppercase font-semibold tracking-wider">Email</span>
-                  <span className="font-mono text-slate-200 font-semibold text-xs sm:text-sm">contact@folioverse.com</span>
-                </div>
-              </a>
+            <div className="space-y-3">
+              <h3 className="font-serif font-bold text-sm text-white">Customer Support</h3>
+              <div className="flex flex-col gap-2.5 text-xs">
+                <a
+                  href="tel:+8801559503222"
+                  className="flex items-center gap-2.5 hover:underline"
+                >
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <span className="font-mono font-semibold">+8801559503222</span>
+                </a>
+                <a
+                  href="mailto:contact@folioverse.com"
+                  className="flex items-center gap-2.5 hover:underline"
+                >
+                  <Mail className="w-4 h-4 shrink-0" />
+                  <span className="font-mono font-semibold">contact@folioverse.com</span>
+                </a>
+              </div>
             </div>
           </div>
 
-          <div className="pt-5 border-t border-slate-900/90 flex items-center justify-center text-[11px] text-slate-400 text-center">
-            <p>© {new Date().getFullYear()} FolioVerse Book Store. All rights reserved.</p>
+          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] opacity-75 text-center">
+            <p>© {new Date().getFullYear()} FolioVerse Bookshop. All rights reserved.</p>
+            <p>Verified Editions • bKash, Nagad, Rocket &amp; Cash on Delivery</p>
           </div>
         </div>
       </footer>

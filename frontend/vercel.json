@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap-books.xml",
+      "destination": "https://folioverse-api.onrender.com/sitemap.xml"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -1,17 +1,14 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Sparkles,
   BookOpen,
   PlusCircle,
   ShoppingBag,
   ShieldCheck,
-  CheckCircle2,
   ArrowRight,
-  TrendingUp,
   Tag,
   Mail,
-  Store,
-  Users,
+  Award,
 } from 'lucide-react';
 
 export const HeroSection = ({
@@ -19,125 +16,145 @@ export const HeroSection = ({
   onOpenSellBook,
   onSelectCategory,
   onSelectSubcategory,
-  onOpenAuth,
   onOpenContact,
 }) => {
+  const exploreLinks = [
+    { label: 'Bengali Literature', cat: 'Literature & Novel', sub: 'Bengali Literature' },
+    { label: 'English Literature', cat: 'Literature & Novel', sub: 'English Literature' },
+    { label: 'Science', cat: 'Science', sub: '' },
+    { label: 'Technology', cat: 'Technology', sub: '' },
+    { label: 'Fiction', cat: 'Fiction', sub: '' },
+    { label: 'Music', cat: 'Music', sub: '' },
+  ];
+
   return (
-    <section className="relative overflow-hidden pt-8 pb-10 sm:pt-14 sm:pb-14">
+    <section
+      aria-labelledby="hero-heading"
+      className="relative border-b border-slate-800/80 pt-8 pb-10 sm:pt-12 sm:pb-14"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        {/* Marketplace Pill Badge */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold mb-5 shadow-sm">
+        {/* Bookish Editorial Pill */}
+        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold mb-5 shadow-xs">
           <BookOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span className="text-slate-300">Digital Book Marketplace</span>
+          <span className="text-slate-300">Bookish Digital Library &amp; Bookstore</span>
           <span className="text-slate-500">•</span>
-          <span className="text-emerald-400 font-bold">{totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books In Stock</span>
+          <span className="text-emerald-400 font-bold">
+            {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Curated Titles
+          </span>
         </div>
 
-        {/* Main Headline */}
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white max-w-3xl mx-auto leading-[1.15]">
-          Curated Books for Curious Minds,{' '}
-          <span className="text-cyan-400">
-            Delivered Seamlessly
-          </span>
+        {/* Classic Serif Editorial Headline (Single H1 per Home Page) */}
+        <h1
+          id="hero-heading"
+          className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white max-w-3xl mx-auto leading-[1.18]"
+        >
+          Discover Timeless Literature &amp;{' '}
+          <span className="text-emerald-400 italic">Curated Knowledge</span>
         </h1>
 
-        {/* Subtitle */}
+        {/* Concise Bookstore Summary */}
         <p className="mt-4 text-sm sm:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Browse verified titles across{' '}
+          Your dedicated online bookshop for{' '}
           <span className="text-slate-200 font-semibold">
-            Science, Technology, Fiction, Bengali &amp; English Literature, and Music
+            Bengali &amp; English Classics, Science, Technology, Fiction, and Music
           </span>
-          . Order with live stock tracking or list your own books for sale.
+          . Verified stock availability, instant MFS &amp; Cash on Delivery checkout, and direct independent seller listings.
         </p>
 
-        {/* Action Buttons */}
-        <div className="mt-7 sm:mt-9 flex flex-wrap items-center justify-center gap-3">
+        {/* Primary Bookshop Actions */}
+        <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-3">
           <a
             href="#catalog"
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-white bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-600 hover:to-emerald-600 rounded-xl shadow-sm transition-all active:scale-95"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-xl shadow-sm transition-all active:scale-95"
           >
             <ShoppingBag className="w-4 h-4" />
-            <span>Browse Catalog</span>
+            <span>Browse Book Catalog</span>
             <ArrowRight className="w-4 h-4" />
           </a>
 
           <button
+            type="button"
             onClick={onOpenSellBook}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl shadow-sm transition-all active:scale-95"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl shadow-sm transition-all active:scale-95"
           >
             <PlusCircle className="w-4 h-4 text-emerald-400" />
-            <span>List a Book</span>
+            <span>Sell a Book</span>
           </button>
 
           <button
+            type="button"
             onClick={onOpenContact}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white rounded-xl transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white rounded-xl transition-colors"
           >
-            <Mail className="w-4 h-4 text-cyan-400" />
-            <span>Contact</span>
+            <Mail className="w-4 h-4 text-emerald-400" />
+            <span>Bookshop Support</span>
           </button>
         </div>
 
-        {/* 4 Clean Bookstore Highlights */}
+        {/* 4 Classic Bookstore Trust & Quality Highlights */}
         <div className="mt-9 sm:mt-11 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 max-w-5xl mx-auto">
-          <div className="glass-card p-4 rounded-2xl text-left">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Catalog</span>
-              <BookOpen className="w-4 h-4 text-cyan-400" />
+          <div className="glass-card p-4 rounded-xl text-left">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Collection</span>
+              <BookOpen className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-white">{totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books</div>
+            <div className="font-serif text-lg sm:text-xl font-bold text-white">
+              {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books
+            </div>
           </div>
 
-          <div className="glass-card p-4 rounded-2xl text-left">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Categories</span>
+          <div className="glass-card p-4 rounded-xl text-left">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Departments</span>
               <Tag className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-white">5 Main Genres</div>
+            <div className="font-serif text-lg sm:text-xl font-bold text-white">5 Curated Genres</div>
           </div>
 
-          <div className="glass-card p-4 rounded-2xl text-left">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Literature</span>
-              <Sparkles className="w-4 h-4 text-indigo-400" />
+          <div className="glass-card p-4 rounded-xl text-left">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Editions</span>
+              <Award className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-white">বাংলা &amp; English</div>
+            <div className="font-serif text-lg sm:text-xl font-bold text-white">বাংলা &amp; English</div>
           </div>
 
-          <div className="glass-card p-4 rounded-2xl text-left">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Checkout</span>
-              <ShieldCheck className="w-4 h-4 text-amber-400" />
+          <div className="glass-card p-4 rounded-xl text-left">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Payments</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-lg sm:text-xl font-extrabold text-white">MFS &amp; COD</div>
+            <div className="font-serif text-lg sm:text-xl font-bold text-white">bKash, Nagad &amp; COD</div>
           </div>
         </div>
 
-        {/* Direct Category Quick Presets */}
-        <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="text-slate-400 font-medium mr-1">Explore:</span>
-          {[
-            { label: 'Bengali Literature', cat: 'Literature & Novel', sub: 'Bengali Literature' },
-            { label: 'English Literature', cat: 'Literature & Novel', sub: 'English Literature' },
-            { label: 'Science', cat: 'Science', sub: '' },
-            { label: 'Technology', cat: 'Technology', sub: '' },
-            { label: 'Fiction', cat: 'Fiction', sub: '' },
-            { label: 'Music', cat: 'Music', sub: '' },
-          ].map((item) => (
-            <button
-              key={item.label}
-              onClick={() => {
-                if (onSelectCategory) onSelectCategory(item.cat);
-                if (onSelectSubcategory) onSelectSubcategory(item.sub);
-                const catalogEl = document.getElementById('catalog');
-                if (catalogEl) catalogEl.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white font-medium transition-colors text-xs"
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {/* Crawlable Semantic Genre Links */}
+        <nav
+          aria-label="Popular book genres"
+          className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2 text-xs"
+        >
+          <span className="text-slate-400 font-medium mr-1">Departments:</span>
+          {exploreLinks.map((item) => {
+            const targetUrl = item.sub
+              ? `/?category=${encodeURIComponent(item.cat)}&subcategory=${encodeURIComponent(item.sub)}`
+              : `/?category=${encodeURIComponent(item.cat)}`;
+            return (
+              <Link
+                key={item.label}
+                to={targetUrl}
+                onClick={() => {
+                  if (onSelectCategory) onSelectCategory(item.cat);
+                  if (onSelectSubcategory) onSelectSubcategory(item.sub);
+                  const catalogEl = document.getElementById('catalog');
+                  if (catalogEl) catalogEl.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white font-medium transition-colors text-xs"
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </section>
   );

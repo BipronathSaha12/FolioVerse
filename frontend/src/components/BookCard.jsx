@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import {
-  Calendar,
   User,
   Edit3,
   Trash2,
@@ -12,32 +12,19 @@ import {
   CheckCircle2,
   AlertTriangle,
   XCircle,
-  Plus,
   Check,
-  Tag,
 } from 'lucide-react';
 
 export const BookCard = ({
   book,
   onView,
-  onBuy,
   onEdit,
   onDelete,
-  isAuthenticated,
-  onRequireAuth,
 }) => {
   const [imageError, setImageError] = useState(false);
   const [addedAnimation, setAddedAnimation] = useState(false);
   const { addToCart, openCart } = useCart();
   const { canManageBooks } = useAuth();
-
-  const formattedDate = book.published_date
-    ? new Date(book.published_date).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      })
-    : 'Unknown Date';
 
   const isAvailable = book.stock > 0 && book.status !== 'sold';
 
@@ -59,41 +46,44 @@ export const BookCard = ({
   };
 
   return (
-    <div
+    <article
       onClick={() => onView(book)}
-      className="glass-card rounded-2xl overflow-hidden flex flex-col justify-between group cursor-pointer border border-slate-800/80 hover:border-cyan-500/40 hover:shadow-cyan-500/10 transition-all duration-300 h-full"
+      className="glass-card rounded-xl overflow-hidden flex flex-col justify-between group cursor-pointer border border-slate-800/80 transition-all duration-300 h-full"
     >
-      {/* Book Cover Container - Portrait Aspect Ratio (3:4) for all device scales */}
+      {/* Book Cover Container - Portrait Aspect Ratio (3:4) with explicit dimensions to minimize CLS */}
       <div className="relative aspect-[3/4] w-full bg-slate-900 overflow-hidden">
         {book.cover_image && !imageError ? (
           <img
             src={book.cover_image}
-            alt={book.title}
+            alt={`${book.title} by ${book.author} — ${book.category} book cover`}
+            width={300}
+            height={400}
+            decoding="async"
             onError={() => setImageError(true)}
             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-tr from-slate-950 via-slate-900 to-indigo-950/40 text-slate-500 p-4 text-center">
-            <div className="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 mb-2 group-hover:scale-110 transition-transform">
-              <BookOpen className="w-8 h-8 text-cyan-400" />
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 p-4 text-center border-b border-slate-800/60">
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 mb-2.5 group-hover:scale-105 transition-transform">
+              <BookOpen className="w-8 h-8 text-emerald-400" />
             </div>
-            <span className="text-xs font-semibold text-slate-300 line-clamp-1 max-w-[200px]">
+            <span className="font-serif text-xs font-bold text-slate-200 line-clamp-2 max-w-[180px]">
               {book.title}
             </span>
-            <span className="text-[11px] text-cyan-400/80 mt-0.5">{book.author}</span>
+            <span className="text-[11px] text-emerald-400 mt-1">{book.author}</span>
           </div>
         )}
 
         {/* Subtle Bottom Contrast Vignette */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-black/20 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
 
         {/* Price Badge in BDT */}
-        <div className="cover-pill-price absolute top-3 right-3 px-2.5 py-1 rounded-full border font-extrabold text-xs sm:text-sm shadow-sm">
+        <div className="cover-pill-price absolute top-3 right-3 px-2.5 py-1 rounded-full border font-bold text-xs sm:text-sm shadow-sm">
           ৳ {parseFloat(book.price).toFixed(2)}
         </div>
 
-        {/* Single Clean Category Pill */}
+        {/* Clean Department Pill */}
         <div className="cover-pill-dark absolute top-3 left-3 max-w-[62%] px-2.5 py-0.5 rounded-md border text-[10px] font-semibold tracking-wide truncate shadow-sm">
           {book.subcategory === 'Bengali Literature'
             ? 'Bengali Lit.'
@@ -107,14 +97,20 @@ export const BookCard = ({
       <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
         <div>
           <h3
-            className="font-bold text-sm sm:text-base text-white group-hover:text-cyan-300 transition-colors line-clamp-2 min-h-[2.5rem]"
+            className="font-serif font-bold text-sm sm:text-base text-white group-hover:text-emerald-400 transition-colors line-clamp-2 min-h-[2.5rem]"
             title={book.title}
           >
-            {book.title}
+            <Link
+              to={`/books/${book.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline focus:outline-none"
+            >
+              {book.title}
+            </Link>
           </h3>
 
           <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-            <User className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <User className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate font-medium">{book.author}</span>
           </div>
 
@@ -142,19 +138,18 @@ export const BookCard = ({
           </div>
         </div>
 
-        {/* Card Footer Actions: Add to Cart, Buy Now & Controls */}
+        {/* Card Footer Actions */}
         <div className="mt-3.5 pt-3 border-t border-slate-800/80 space-y-2">
           <div className="flex items-center gap-1.5">
-            {/* Quick Add to Cart Button */}
             <button
               type="button"
               onClick={handleAddToCart}
               disabled={!isAvailable}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 border ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all active:scale-95 border ${
                 addedAnimation
                   ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
                   : isAvailable
-                  ? 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-cyan-300 hover:text-white hover:border-cyan-500/40'
+                  ? 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-200 hover:text-white'
                   : 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
               }`}
               title="Add 1 copy to your shopping cart"
@@ -166,20 +161,19 @@ export const BookCard = ({
                 </>
               ) : (
                 <>
-                  <ShoppingCart className="w-3.5 h-3.5 text-cyan-400" />
+                  <ShoppingCart className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Add to Cart</span>
                 </>
               )}
             </button>
 
-            {/* Instant Checkout / Buy Now Button */}
             <button
               type="button"
               onClick={handleInstantBuy}
               disabled={!isAvailable}
-              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-sm ${
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-xs ${
                 isAvailable
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-600/20'
+                  ? 'bg-emerald-800 hover:bg-emerald-700 text-white'
                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
               }`}
               title="Direct buy with bKash, Nagad, Rocket or Cash on Delivery (COD)"
@@ -187,20 +181,16 @@ export const BookCard = ({
               Buy
             </button>
 
-            {/* Details inspection */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onView(book);
-              }}
-              className="p-2 rounded-xl text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors shrink-0"
-              title="Inspect Details"
+            <Link
+              to={`/books/${book.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="p-2 rounded-lg text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors shrink-0"
+              title={`Inspect ${book.title}`}
+              aria-label={`View details for ${book.title}`}
             >
               <Eye className="w-4 h-4" />
-            </button>
+            </Link>
 
-            {/* Admin / Seller controls ONLY - Never displayed for buyers */}
             {canManageBooks && (
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -209,8 +199,9 @@ export const BookCard = ({
                     e.stopPropagation();
                     onEdit(book);
                   }}
-                  className="p-2 rounded-xl text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+                  className="p-2 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
                   title="Edit Book Details"
+                  aria-label={`Edit ${book.title}`}
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                 </button>
@@ -220,8 +211,9 @@ export const BookCard = ({
                     e.stopPropagation();
                     onDelete(book);
                   }}
-                  className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                  className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                   title="Remove from Store"
+                  aria-label={`Delete ${book.title}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -230,6 +222,6 @@ export const BookCard = ({
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

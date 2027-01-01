@@ -4,7 +4,6 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Search,
 } from 'lucide-react';
 
 export const Pagination = ({
@@ -14,9 +13,9 @@ export const Pagination = ({
   pageSize = 10,
   onPageChange,
 }) => {
-  if (totalPages <= 1) return null;
-
   const [jumpPage, setJumpPage] = useState('');
+
+  if (totalPages <= 1) return null;
 
   const startItem = (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(currentPage * pageSize, totalCount);
@@ -127,9 +126,9 @@ export const Pagination = ({
               <button
                 key={pageNum}
                 onClick={() => onPageChange(pageNum)}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-xs font-bold transition-all ${
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-xs font-bold transition-all ${
                   isCurrent
-                    ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-600/30 scale-105'
+                    ? 'bg-emerald-800 text-white shadow-sm'
                     : 'bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white'
                 }`}
                 aria-current={isCurrent ? 'page' : undefined}

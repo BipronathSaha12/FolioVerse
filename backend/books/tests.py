@@ -423,6 +423,22 @@ class BookStoreAPITests(TestCase):
         self.assertIn('in_stock_count', res.data)
         self.assertGreater(res.data['total_catalog_size'], 0)
 
+    def test_seo_sitemap_and_robots(self):
+        """
+        Verify technical SEO sitemap.xml and robots.txt endpoints return valid directives and book URLs.
+        """
+        sitemap_res = self.client.get('/sitemap.xml')
+        self.assertEqual(sitemap_res.status_code, status.HTTP_200_OK)
+        self.assertIn('application/xml', sitemap_res['Content-Type'])
+        xml_text = sitemap_res.content.decode('utf-8')
+        self.assertIn('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', xml_text)
+        self.assertIn(f'/books/{self.books[0].id}</loc>', xml_text)
+
+        robots_res = self.client.get('/robots.txt')
+        self.assertEqual(robots_res.status_code, status.HTTP_200_OK)
+        self.assertIn('text/plain', robots_res['Content-Type'])
+        self.assertIn('Allow: /sitemap.xml', robots_res.content.decode('utf-8'))
+
     def test_buyer_summary_aggregation(self):
         """
         Verify database-aggregated buyer summary analytics endpoint.

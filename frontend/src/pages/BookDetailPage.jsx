@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { bookService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { SeoHead } from '../components/SeoHead';
 import {
   ArrowLeft,
   ShoppingBag,
@@ -91,6 +92,59 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
     navigate('/checkout');
   };
 
+  const bookSchemas = useMemo(() => {
+    if (!book) return null;
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://folio-verse-three.vercel.app';
+    const bookUrl = `${origin}/books/${book.id}`;
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Book',
+        name: book.title,
+        author: { '@type': 'Person', name: book.author },
+        isbn: book.isbn || undefined,
+        inLanguage: book.language || 'English',
+        datePublished: book.published_date || undefined,
+        image: book.cover_image || `${origin}/favicon.svg`,
+        description:
+          book.description ||
+          `Buy ${book.title} by ${book.author} in ${book.category} at FolioVerse Digital Bookshop.`,
+        url: bookUrl,
+        offers: {
+          '@type': 'Offer',
+          url: bookUrl,
+          priceCurrency: 'BDT',
+          price: parseFloat(book.price).toFixed(2),
+          itemCondition:
+            book.condition === 'New'
+              ? 'https://schema.org/NewCondition'
+              : 'https://schema.org/UsedCondition',
+          availability:
+            book.stock > 0 && book.status !== 'sold'
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/OutOfStock',
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Book Catalog', item: `${origin}/` },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: book.category,
+            item: `${origin}/?category=${encodeURIComponent(book.category)}`,
+          },
+          { '@type': 'ListItem', position: 3, name: book.title, item: bookUrl },
+        ],
+      },
+    ];
+  }, [book]);
+
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-400">
@@ -132,14 +186,32 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <SeoHead
+        title={`${book.title} by ${book.author} | FolioVerse Bookshop`}
+        description={
+          (book.description || '').slice(0, 155) ||
+          `Order ${book.title} by ${book.author} (${book.category} — ${book.subcategory}) for ৳${parseFloat(book.price).toFixed(2)} at FolioVerse.`
+        }
+        canonicalPath={`/books/${book.id}`}
+        ogType="book"
+        image={book.cover_image || undefined}
+        bookMeta={book}
+        jsonLd={bookSchemas}
+      />
+
       {/* Top Navigation & Breadcrumbs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400">
-          <Link to="/" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5 font-medium">
+          <Link to="/" className="hover:text-emerald-400 transition-colors flex items-center gap-1.5 font-medium">
             <ArrowLeft className="w-4 h-4" /> Catalog
           </Link>
           <span className="text-slate-600">/</span>
-          <span className="text-slate-400">{book.category}</span>
+          <Link
+            to={`/?category=${encodeURIComponent(book.category)}`}
+            className="text-slate-400 hover:text-emerald-400 transition-colors"
+          >
+            {book.category}
+          </Link>
           <span className="text-slate-600">/</span>
           <span className="text-slate-300 font-medium truncate max-w-[200px] sm:max-w-none">{book.title}</span>
         </div>
@@ -171,17 +243,20 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
             </div>
           )}
         </div>
-      </div>
+      </nav>
 
       {/* Main Grid: Cover Left, Details Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 bg-slate-900/40 border border-slate-800/80 rounded-3xl p-6 sm:p-8 lg:p-10 backdrop-blur-md">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 sm:p-8 lg:p-10 backdrop-blur-md">
         {/* Book Cover Image */}
         <div className="lg:col-span-5 flex flex-col items-center">
           <div className="relative w-full max-w-sm aspect-[3/4] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-2xl flex items-center justify-center group">
             {book.cover_image && !imageError ? (
               <img
                 src={book.cover_image}
-                alt={book.title}
+                alt={`${book.title} by ${book.author} — ${book.category} edition`}
+                width={384}
+                height={512}
+                decoding="async"
                 onError={() => setImageError(true)}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
@@ -233,7 +308,7 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-white tracking-tight leading-tight">
                 {book.title}
               </h1>
               <p className="text-slate-400 text-sm mt-1 flex items-center gap-1.5">
@@ -242,11 +317,11 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
             </div>
 
             {/* Price Box */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-950 border border-slate-800/80 flex items-baseline justify-between">
+            <div className="p-4 rounded-xl bg-slate-900 border border-slate-800/80 flex items-baseline justify-between">
               <div>
                 <span className="text-xs text-slate-400 uppercase font-semibold tracking-wider block">List Price</span>
                 <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300">
+                  <span className="font-serif text-3xl font-bold text-emerald-400">
                     ৳{parseFloat(book.price).toFixed(2)}
                   </span>
                   <span className="text-xs text-slate-400 font-medium">BDT</span>
@@ -327,7 +402,7 @@ export const BookDetailPage = ({ onEditBook, onDeleteBook, addToast }) => {
                 {/* Buy Now -> /checkout */}
                 <button
                   onClick={handleBuyNow}
-                  className="w-full sm:flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-950/30 active:scale-[0.98]"
+                  className="w-full sm:flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-all shadow-sm active:scale-[0.98]"
                 >
                   <ShoppingBag className="w-4 h-4" /> Instant Checkout
                 </button>
