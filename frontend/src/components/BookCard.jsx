@@ -85,51 +85,21 @@ export const BookCard = ({
           </div>
         )}
 
-        {/* Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-black/30 pointer-events-none" />
+        {/* Subtle Bottom Contrast Vignette */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-black/20 pointer-events-none" />
 
         {/* Price Badge in BDT */}
-        <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-slate-950/90 backdrop-blur-md border border-emerald-500/40 text-emerald-400 font-black text-sm shadow-lg">
+        <div className="cover-pill-price absolute top-3 right-3 px-2.5 py-1 rounded-full border font-extrabold text-xs sm:text-sm shadow-sm">
           ৳ {parseFloat(book.price).toFixed(2)}
         </div>
 
-        {/* Category & Subcategory Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1 items-start max-w-[70%]">
-          <div className="px-2.5 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-md border border-slate-700/80 text-[10px] font-bold uppercase tracking-wider text-cyan-300 shadow truncate">
-            {book.category}
-          </div>
-          {book.subcategory && (
-            <div
-              className={`px-2 py-0.5 rounded-md backdrop-blur-md text-[9px] font-bold tracking-wide border shadow truncate ${
-                book.subcategory === 'Bengali Literature'
-                  ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-300'
-                  : book.subcategory === 'English Literature'
-                  ? 'bg-indigo-950/90 border-indigo-500/40 text-indigo-300'
-                  : 'bg-slate-900/90 border-slate-700 text-slate-300'
-              }`}
-            >
-              {book.subcategory === 'Bengali Literature'
-                ? '🇧🇩 Bengali Lit.'
-                : book.subcategory === 'English Literature'
-                ? '🇬🇧 English Lit.'
-                : book.subcategory}
-            </div>
-          )}
-        </div>
-
-        {/* Condition & Stock Quick Indicators */}
-        <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between">
-          {book.condition ? (
-            <span className="px-2 py-0.5 rounded bg-slate-950/85 text-[9px] font-semibold text-slate-300 border border-slate-800 backdrop-blur-sm">
-              {book.condition}
-            </span>
-          ) : <span />}
-
-          {book.language && (
-            <span className="text-[9px] text-cyan-300 font-semibold px-2 py-0.5 rounded bg-slate-950/85 border border-slate-800 backdrop-blur-sm">
-              {book.language}
-            </span>
-          )}
+        {/* Single Clean Category Pill */}
+        <div className="cover-pill-dark absolute top-3 left-3 max-w-[62%] px-2.5 py-0.5 rounded-md border text-[10px] font-semibold tracking-wide truncate shadow-sm">
+          {book.subcategory === 'Bengali Literature'
+            ? 'Bengali Lit.'
+            : book.subcategory === 'English Literature'
+            ? 'English Lit.'
+            : book.category}
         </div>
       </div>
 
@@ -148,13 +118,8 @@ export const BookCard = ({
             <span className="truncate font-medium">{book.author}</span>
           </div>
 
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span className="truncate">Pub: {formattedDate}</span>
-            <span className="text-[10px] text-slate-300 font-mono font-medium">ID: #{book.id}</span>
-          </div>
-
           {/* Stock & Availability Indicator */}
-          <div className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold">
+          <div className="mt-2.5 flex items-center justify-between text-xs font-semibold">
             {book.stock > 3 ? (
               <span className="flex items-center gap-1 text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -162,14 +127,17 @@ export const BookCard = ({
               </span>
             ) : book.stock > 0 ? (
               <span className="flex items-center gap-1 text-amber-300 font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
-                <span>Only {book.stock} left!</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Only {book.stock} left</span>
               </span>
             ) : (
               <span className="flex items-center gap-1 text-rose-400">
                 <XCircle className="w-3.5 h-3.5" />
                 <span>Sold Out</span>
               </span>
+            )}
+            {book.language && (
+              <span className="text-[10px] font-medium text-slate-400">{book.language}</span>
             )}
           </div>
         </div>

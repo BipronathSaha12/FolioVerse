@@ -153,35 +153,31 @@ export const Navbar = ({
             to="/"
             className="flex items-center gap-2 sm:gap-3 group focus:outline-none focus:ring-2 focus:ring-cyan-500 rounded-2xl p-1 shrink-0"
           >
-            <div className="relative h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl p-0.5 bg-gradient-to-tr from-cyan-500 via-indigo-500 to-emerald-400 shadow-md sm:shadow-lg shadow-cyan-500/20 group-hover:shadow-cyan-400/40 transition-all duration-300 shrink-0">
+            <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-xl overflow-hidden border border-slate-700/80 shadow-sm shrink-0">
               <img
                 src={folioverseLogo}
                 alt="FolioVerse Logo"
-                width={44}
-                height={44}
+                width={40}
+                height={40}
                 decoding="async"
-                className="w-full h-full object-cover object-[center_35%] rounded-[10px] sm:rounded-[14px] bg-slate-950"
+                className="w-full h-full object-cover object-[center_35%] bg-slate-950"
               />
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5 sm:h-3 sm:w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-full w-full bg-emerald-500 border border-slate-950" />
-              </span>
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-base sm:text-xl tracking-tight bg-gradient-to-r from-white via-cyan-100 to-indigo-200 bg-clip-text text-transparent truncate">
+                <span className="font-extrabold text-base sm:text-xl tracking-tight text-white truncate">
                   FolioVerse
                 </span>
-                <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 tracking-wide shrink-0">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 tracking-wide shrink-0">
                   Shop
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                <span className="text-slate-400 truncate hidden min-[380px]:inline">Buy & Sell</span>
-                <span className="text-slate-600 hidden min-[480px]:inline">•</span>
-                <span className="text-cyan-400 font-medium hidden min-[480px]:inline">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className="text-slate-400 truncate hidden min-[380px]:inline">Buy &amp; Sell</span>
+                <span className="text-slate-500 hidden min-[480px]:inline">•</span>
+                <span className="text-cyan-400 font-semibold hidden min-[480px]:inline">
                   {bookCount ? bookCount.toLocaleString() : '2,000'} In Stock
                 </span>
               </div>

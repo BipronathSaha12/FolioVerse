@@ -291,6 +291,7 @@ elif DEBUG:
 else:
     CORS_ALLOWED_ORIGINS = [
         'https://folio-verse-three.vercel.app',
+        'https://folioverse.bipronathsaha.workers.dev',
         'https://folioverse.pages.dev',
     ]
 
