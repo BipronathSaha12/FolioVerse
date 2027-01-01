@@ -1,151 +1,62 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  PlusCircle,
-  ShoppingBag,
-  ArrowRight,
-  Tag,
-  Mail,
-  Award,
-} from 'lucide-react';
+import { BookOpen, PlusCircle } from 'lucide-react';
 
 export const HeroSection = ({
   totalBooks,
   onOpenSellBook,
-  onSelectCategory,
-  onSelectSubcategory,
-  onOpenContact,
 }) => {
-  const exploreLinks = [
-    { label: 'Bengali Literature', cat: 'Literature & Novel', sub: 'Bengali Literature' },
-    { label: 'English Literature', cat: 'Literature & Novel', sub: 'English Literature' },
-    { label: 'Science', cat: 'Science', sub: '' },
-    { label: 'Technology', cat: 'Technology', sub: '' },
-    { label: 'Fiction', cat: 'Fiction', sub: '' },
-    { label: 'Music', cat: 'Music', sub: '' },
-  ];
-
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative border-b border-slate-800/80 pt-8 pb-10 sm:pt-12 sm:pb-14"
+      className="relative overflow-hidden bg-[#f5f3ee] border border-[#e5e2da] rounded-md px-6 py-7 sm:px-9 sm:py-8 mb-6"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        {/* Bookish Editorial Pill */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold mb-5 shadow-xs">
-          <BookOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span className="text-slate-300">Bookish Digital Library &amp; Bookstore</span>
-          <span className="text-slate-500">•</span>
-          <span className="text-emerald-400 font-bold">
-            {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Curated Titles
-          </span>
-        </div>
-
-        {/* Classic Serif Editorial Headline (Single H1 per Home Page) */}
-        <h1
-          id="hero-heading"
-          className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white max-w-3xl mx-auto leading-[1.18]"
-        >
-          Discover Timeless Literature &amp;{' '}
-          <span className="text-emerald-400 italic">Curated Knowledge</span>
-        </h1>
-
-        {/* Concise Bookstore Summary */}
-        <p className="mt-4 text-sm sm:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          Your dedicated online bookshop for{' '}
-          <span className="text-slate-200 font-semibold">
-            Bengali &amp; English Classics, Science, Technology, Fiction, and Music
-          </span>
-          . Verified stock availability, direct independent seller listings, and seamless reading discovery.
-        </p>
-
-        {/* Primary Bookshop Actions */}
-        <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="#catalog"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-xl shadow-sm transition-all active:scale-95"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Browse Book Catalog</span>
-            <ArrowRight className="w-4 h-4" />
-          </a>
-
-          <button
-            type="button"
-            onClick={onOpenSellBook}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl shadow-sm transition-all active:scale-95"
-          >
-            <PlusCircle className="w-4 h-4 text-emerald-400" />
-            <span>Sell a Book</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenContact}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white rounded-xl transition-colors"
-          >
-            <Mail className="w-4 h-4 text-emerald-400" />
-            <span>Bookshop Support</span>
-          </button>
-        </div>
-
-        {/* 3 Classic Bookstore Trust & Quality Highlights */}
-        <div className="mt-9 sm:mt-11 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 max-w-4xl mx-auto">
-          <div className="glass-card p-4 rounded-xl text-left">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Collection</span>
-              <BookOpen className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="font-serif text-lg sm:text-xl font-bold text-white">
-              {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books
-            </div>
+      <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+        {/* Left: Booklab Promotional Typography */}
+        <div className="max-w-xl text-center md:text-left">
+          <div className="text-xl sm:text-2xl font-bold text-[#e35d1e] tracking-tight">
+            {totalBooks ? totalBooks.toLocaleString() : '2,000'}+ Books In Stock
           </div>
+          <h1
+            id="hero-heading"
+            className="text-2xl sm:text-3xl font-light text-[#222222] tracking-tight mt-1 leading-snug"
+          >
+            Best Book Collection &amp; Literary Marketplace
+          </h1>
+          <p className="mt-2 text-xs sm:text-sm text-[#555555] leading-relaxed">
+            Explore curated Bengali &amp; English Literature, Science, Technology, Fiction, and Music editions.
+          </p>
 
-          <div className="glass-card p-4 rounded-xl text-left">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Departments</span>
-              <Tag className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="font-serif text-lg sm:text-xl font-bold text-white">5 Curated Genres</div>
-          </div>
-
-          <div className="glass-card p-4 rounded-xl text-left">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Editions</span>
-              <Award className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="font-serif text-lg sm:text-xl font-bold text-white">বাংলা &amp; English</div>
+          <div className="mt-4 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+            <a
+              href="#catalog"
+              className="btn-dark-cta inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-sm transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Browse Collection</span>
+            </a>
+            <button
+              type="button"
+              onClick={onOpenSellBook}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#1e1e1e] bg-white hover:bg-[#fff5ef] hover:text-[#e35d1e] border border-[#d9d9d9] hover:border-[#e35d1e] rounded-sm transition-colors"
+            >
+              <PlusCircle className="w-3.5 h-3.5 text-[#e35d1e]" />
+              <span>List a Book</span>
+            </button>
           </div>
         </div>
 
-        {/* Crawlable Semantic Genre Links */}
-        <nav
-          aria-label="Popular book genres"
-          className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-2 text-xs"
-        >
-          <span className="text-slate-400 font-medium mr-1">Departments:</span>
-          {exploreLinks.map((item) => {
-            const targetUrl = item.sub
-              ? `/?category=${encodeURIComponent(item.cat)}&subcategory=${encodeURIComponent(item.sub)}`
-              : `/?category=${encodeURIComponent(item.cat)}`;
-            return (
-              <Link
-                key={item.label}
-                to={targetUrl}
-                onClick={() => {
-                  if (onSelectCategory) onSelectCategory(item.cat);
-                  if (onSelectSubcategory) onSelectSubcategory(item.sub);
-                  const catalogEl = document.getElementById('catalog');
-                  if (catalogEl) catalogEl.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white font-medium transition-colors text-xs"
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Right: Minimalist Wooden Shelf Book Illustration (Zero external image dependency) */}
+        <div className="hidden sm:flex flex-col items-center shrink-0 pr-2" aria-hidden="true">
+          <div className="flex items-end gap-1.5 px-3 pt-2">
+            <div className="w-5 h-20 bg-[#1e1e1e] rounded-t-xs shadow-xs" />
+            <div className="w-6 h-24 bg-[#e35d1e] rounded-t-xs shadow-xs" />
+            <div className="w-4 h-16 bg-[#c75b12] rounded-t-xs shadow-xs" />
+            <div className="w-7 h-22 bg-[#34495e] rounded-t-xs shadow-xs" />
+            <div className="w-5 h-18 bg-[#d9822b] rounded-t-xs shadow-xs" />
+            <div className="w-6 h-24 bg-[#222222] rounded-t-xs shadow-xs" />
+          </div>
+          <div className="w-44 h-2.5 bg-[#c59b6d] rounded-xs shadow-sm" />
+        </div>
       </div>
     </section>
   );

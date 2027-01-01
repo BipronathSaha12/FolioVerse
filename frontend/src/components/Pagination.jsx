@@ -126,10 +126,10 @@ export const Pagination = ({
               <button
                 key={pageNum}
                 onClick={() => onPageChange(pageNum)}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-xs font-bold transition-all ${
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-sm text-xs font-bold transition-colors ${
                   isCurrent
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white'
+                    ? 'btn-orange-cta shadow-2xs'
+                    : 'bg-white hover:bg-[#fff5ef] border border-[#dddddd] hover:border-[#e35d1e] text-[#444444] hover:text-[#e35d1e]'
                 }`}
                 aria-current={isCurrent ? 'page' : undefined}
               >

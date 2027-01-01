@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, ArrowUpDown, X, Filter, BookOpen, CheckCircle, Tag } from 'lucide-react';
+import { LayoutGrid, List, Search, X, ArrowUpDown } from 'lucide-react';
 
 export const FilterBar = ({
   searchQuery,
@@ -14,6 +14,8 @@ export const FilterBar = ({
   onOrderingChange,
   onResetFilters,
   totalResults,
+  viewMode = 'grid',
+  onViewModeChange,
 }) => {
   const categoryTaxonomy = {
     'Literature & Novel': [
@@ -45,209 +47,187 @@ export const FilterBar = ({
     ],
   };
 
-  const categoriesList = ['Literature & Novel', 'Science', 'Technology', 'Fiction', 'Music'];
+  const quickPills =
+    categoryFilter && categoryTaxonomy[categoryFilter]
+      ? categoryTaxonomy[categoryFilter].map((sub) => ({ label: sub, cat: categoryFilter, sub }))
+      : [
+          { label: 'Bengali Literature', cat: 'Literature & Novel', sub: 'Bengali Literature' },
+          { label: 'English Literature', cat: 'Literature & Novel', sub: 'English Literature' },
+          { label: 'Physics', cat: 'Science', sub: 'Physics' },
+          { label: 'Artificial Intelligence & ML', cat: 'Technology', sub: 'Artificial Intelligence & ML' },
+        ];
+
   const hasActiveFilters = searchQuery || categoryFilter || subcategoryFilter || inStockOnly || ordering;
 
   return (
-    <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-xl mb-8 space-y-4">
-      {/* Category Tabs (Horizontal Scrollable on Mobile) */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 border-b border-slate-800/80">
+    <div className="space-y-4 mb-6">
+      {/* Mobile Quick Genre Selector (< 1024px when sidebar is hidden below/collapsed) */}
+      <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         <button
           onClick={() => {
             onCategoryChange('');
             onSubcategoryChange('');
           }}
-          className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+          className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
             !categoryFilter
-              ? 'bg-emerald-800 text-white shadow-xs'
-              : 'bg-slate-900/80 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+              : 'bg-white border-[#e5e5e5] text-[#444444]'
           }`}
         >
           All Genres
         </button>
-
-        {categoriesList.map((cat) => (
+        {Object.keys(categoryTaxonomy).map((cat) => (
           <button
             key={cat}
             onClick={() => {
               onCategoryChange(cat);
               onSubcategoryChange('');
             }}
-            className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`shrink-0 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
               categoryFilter === cat
-                ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 shadow-xs'
-                : 'bg-slate-900/80 text-slate-300 hover:text-white border border-slate-800'
+                ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                : 'bg-white border-[#e5e5e5] text-[#444444]'
             }`}
           >
-            {cat === 'Literature & Novel' ? '📖 Literature (বাংলা/Eng)' : cat}
+            {cat}
           </button>
         ))}
       </div>
 
-      {/* Subcategory Pills Row (Appears when a category is selected, or default for Literature) */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs text-slate-400">
-        <span className="font-semibold text-slate-300 shrink-0 text-[11px] sm:text-xs flex items-center gap-1">
-          <Tag className="w-3.5 h-3.5 text-cyan-400" />
-          Subcategories:
-        </span>
-
-        {categoryFilter && categoryTaxonomy[categoryFilter] ? (
-          <>
-            <button
-              onClick={() => onSubcategoryChange('')}
-              className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs transition-all ${
-                !subcategoryFilter
-                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300 font-semibold'
-                  : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
-              }`}
-            >
-              All {categoryFilter}
-            </button>
-
-            {categoryTaxonomy[categoryFilter].map((sub) => (
+      {/* Booklab Refine Search Subcategory Chips */}
+      <div>
+        <div className="text-xs font-bold text-[#222222] mb-2.5">Refine Search</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {quickPills.map((pill) => {
+            const active = subcategoryFilter === pill.sub;
+            return (
               <button
-                key={sub}
-                onClick={() => onSubcategoryChange(sub)}
-                className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs transition-all ${
-                  subcategoryFilter === sub
-                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 font-bold'
-                    : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
+                key={pill.label}
+                type="button"
+                onClick={() => {
+                  onCategoryChange(pill.cat);
+                  onSubcategoryChange(active ? '' : pill.sub);
+                }}
+                className={`px-3 py-1.5 rounded-sm text-xs font-medium border transition-colors ${
+                  active
+                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white font-semibold'
+                    : 'bg-white border-[#e0e0e0] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
                 }`}
               >
-                {sub === 'Bengali Literature' ? '🇧🇩 Bengali Literature' : sub === 'English Literature' ? '🇬🇧 English Literature' : sub}
+                {pill.label}
               </button>
-            ))}
-          </>
-        ) : (
-          <>
-            {/* Quick Genre Subcategory Presets */}
-            <button
-              onClick={() => {
-                onCategoryChange('Literature & Novel');
-                onSubcategoryChange('Bengali Literature');
-              }}
-              className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs transition-all ${
-                subcategoryFilter === 'Bengali Literature'
-                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 font-bold'
-                  : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
-              }`}
-            >
-              🇧🇩 Bengali Literature
-            </button>
+            );
+          })}
 
-            <button
-              onClick={() => {
-                onCategoryChange('Literature & Novel');
-                onSubcategoryChange('English Literature');
-              }}
-              className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs transition-all ${
-                subcategoryFilter === 'English Literature'
-                  ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300 font-bold'
-                  : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
-              }`}
-            >
-              🇬🇧 English Literature
-            </button>
-
-            <button
-              onClick={() => {
-                onCategoryChange('Science');
-                onSubcategoryChange('Physics');
-              }}
-              className="shrink-0 px-2.5 py-1 rounded-lg border text-xs bg-slate-900 border-slate-800 text-slate-300"
-            >
-              🔬 Physics
-            </button>
-
-            <button
-              onClick={() => {
-                onCategoryChange('Technology');
-                onSubcategoryChange('Artificial Intelligence & ML');
-              }}
-              className="shrink-0 px-2.5 py-1 rounded-lg border text-xs bg-slate-900 border-slate-800 text-slate-300"
-            >
-              💻 AI & ML
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Search & Sort Controls Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center pt-2">
-        {/* Search by Title / Author / ISBN */}
-        <div className="sm:col-span-2 lg:col-span-6 relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-4 h-4 text-cyan-400" />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by book title, author, or ISBN..."
-            className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange('')}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* In-Stock Availability Toggle */}
-        <div className="sm:col-span-1 lg:col-span-3">
-          <button
-            onClick={() => onInStockToggle(!inStockOnly)}
-            className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
-              inStockOnly
-                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:text-white'
-            }`}
-          >
-            <CheckCircle className={`w-4 h-4 ${inStockOnly ? 'text-emerald-400' : 'text-slate-400'}`} />
-            <span>{inStockOnly ? 'In Stock (Available Only)' : 'All Stock Status'}</span>
-          </button>
-        </div>
-
-        {/* Order By Select */}
-        <div className="sm:col-span-1 lg:col-span-2 relative">
-          <label htmlFor="book-ordering-select" className="sr-only">
-            Sort and order books
-          </label>
-          <select
-            id="book-ordering-select"
-            name="ordering"
-            aria-label="Sort and order books"
-            title="Sort and order books"
-            value={ordering}
-            onChange={(e) => onOrderingChange(e.target.value)}
-            className="w-full pl-3 pr-8 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all appearance-none cursor-pointer"
-          >
-            <option value="">Default (Latest)</option>
-            <option value="price">Price: Low to High</option>
-            <option value="-price">Price: High to Low</option>
-            <option value="title">Title: A to Z</option>
-            <option value="-stock">Highest Stock First</option>
-          </select>
-          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-            <ArrowUpDown className="w-3.5 h-3.5" />
-          </div>
-        </div>
-
-        {/* Reset Button */}
-        <div className="sm:col-span-2 lg:col-span-1 flex items-center justify-end">
           {hasActiveFilters && (
             <button
+              type="button"
               onClick={onResetFilters}
-              className="w-full lg:w-auto flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition-all border border-slate-700"
-              title="Reset all filters"
+              className="px-3 py-1.5 rounded-sm text-xs font-semibold border border-[#f0a783] bg-[#fff5ef] text-[#e35d1e] hover:bg-[#e35d1e] hover:text-white transition-colors flex items-center gap-1"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <X className="w-3 h-3" /> Reset Filters
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Booklab Catalog Toolbar (Grid/List Switcher + Search + Sort By) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5 px-3.5 bg-[#fafafa] border border-[#e8e8e8] rounded-sm">
+        {/* Left: Grid / List Icons + Total Results */}
+        <div className="flex items-center gap-3">
+          {onViewModeChange && (
+            <div className="flex items-center gap-1 border-r border-[#e5e5e5] pr-3">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('grid')}
+                aria-label="Grid view"
+                title="Grid view"
+                className={`p-1.5 rounded-sm border transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e]'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange('list')}
+                aria-label="List view"
+                title="List view"
+                className={`p-1.5 rounded-sm border transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                    : 'bg-white border-[#dddddd] text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e]'
+                }`}
+              >
+                <List className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          <span className="text-xs font-medium text-[#555555]">
+            <strong className="text-[#1e1e1e]">{totalResults ? totalResults.toLocaleString() : 0}</strong> Books Found
+          </span>
+        </div>
+
+        {/* Right: Quick Search Filter + Stock Toggle + Sort By */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 sm:w-48">
+            <Search className="w-3.5 h-3.5 text-[#888888] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Filter results..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#e35d1e]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search query"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#888888] hover:text-[#e35d1e]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onInStockToggle(!inStockOnly)}
+            className={`lg:hidden px-2.5 py-1.5 rounded-sm border text-xs font-semibold transition-colors ${
+              inStockOnly
+                ? 'bg-[#e35d1e] border-[#e35d1e] text-white'
+                : 'bg-white border-[#dddddd] text-[#555555]'
+            }`}
+          >
+            In Stock
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="book-ordering-select" className="text-xs font-semibold text-[#555555] hidden sm:inline">
+              Sort By:
+            </label>
+            <div className="relative">
+              <select
+                id="book-ordering-select"
+                name="ordering"
+                aria-label="Sort and order books"
+                value={ordering}
+                onChange={(e) => onOrderingChange(e.target.value)}
+                className="pl-2.5 pr-7 py-1.5 rounded-sm border border-[#dddddd] bg-white text-xs text-[#222222] focus:outline-none focus:border-[#e35d1e] appearance-none cursor-pointer"
+              >
+                <option value="">Default</option>
+                <option value="price">Price: Low to High</option>
+                <option value="-price">Price: High to Low</option>
+                <option value="title">Title: A to Z</option>
+                <option value="-stock">Highest Stock</option>
+              </select>
+              <ArrowUpDown className="w-3 h-3 text-[#777777] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
         </div>
       </div>
     </div>

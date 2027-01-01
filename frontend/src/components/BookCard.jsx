@@ -9,9 +9,6 @@ import {
   Eye,
   BookOpen,
   ShoppingCart,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
   Check,
 } from 'lucide-react';
 
@@ -20,6 +17,7 @@ export const BookCard = ({
   onView,
   onEdit,
   onDelete,
+  viewMode = 'grid',
 }) => {
   const [imageError, setImageError] = useState(false);
   const [addedAnimation, setAddedAnimation] = useState(false);
@@ -45,13 +43,157 @@ export const BookCard = ({
     openCart();
   };
 
+  const stockBadgeText =
+    book.stock > 3 ? 'In Stock' : book.stock > 0 ? `Only ${book.stock} Left` : 'Sold Out';
+
+  if (viewMode === 'list') {
+    return (
+      <article
+        onClick={() => onView(book)}
+        className="glass-card rounded-sm overflow-hidden flex flex-col sm:flex-row gap-5 p-4 cursor-pointer border border-[#e5e5e5]"
+      >
+        {/* Left Cover */}
+        <div className="relative w-full sm:w-40 aspect-[3/4] bg-[#fafafa] border border-[#eeeeee] rounded-xs overflow-hidden shrink-0">
+          {book.cover_image && !imageError ? (
+            <img
+              src={book.cover_image}
+              alt={`${book.title} by ${book.author} — ${book.category} book cover`}
+              width={240}
+              height={320}
+              decoding="async"
+              onError={() => setImageError(true)}
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+              loading="lazy"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-[#fafafa]">
+              <BookOpen className="w-8 h-8 text-[#e35d1e] mb-2" />
+              <span className="font-serif text-xs font-bold text-[#222222] line-clamp-2">{book.title}</span>
+            </div>
+          )}
+
+          <div className="booklab-orange-badge absolute top-2 right-2 px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase tracking-wide">
+            {stockBadgeText}
+          </div>
+        </div>
+
+        {/* Right Details (Matches Booklab Product Row) */}
+        <div className="flex-1 flex flex-col justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#777777]">
+              <span className="text-[#e35d1e]">{book.category}</span>
+              {book.subcategory && (
+                <>
+                  <span>•</span>
+                  <span>{book.subcategory}</span>
+                </>
+              )}
+              {book.language && (
+                <>
+                  <span>•</span>
+                  <span>{book.language}</span>
+                </>
+              )}
+            </div>
+
+            <h3 className="font-serif font-bold text-lg text-[#1e1e1e] hover:text-[#e35d1e] transition-colors">
+              <Link to={`/books/${book.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
+                {book.title}
+              </Link>
+            </h3>
+
+            <div className="flex items-center gap-1.5 text-xs text-[#666666]">
+              <User className="w-3.5 h-3.5 text-[#e35d1e]" />
+              <span className="font-medium">{book.author}</span>
+            </div>
+
+            <div className="flex items-baseline gap-2 pt-1">
+              <span className="text-lg font-extrabold text-[#111111]">৳ {parseFloat(book.price).toFixed(2)}</span>
+              <span className="text-xs text-[#777777]">({book.stock} in stock)</span>
+            </div>
+
+            <p className="text-xs text-[#666666] leading-relaxed line-clamp-2">
+              {book.description || `Explore ${book.title} by ${book.author} in ${book.category}.`}
+            </p>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-[#eeeeee] flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!isAvailable}
+              className={`px-4 py-2 rounded-sm text-xs font-bold transition-colors ${
+                addedAnimation
+                  ? 'btn-orange-cta'
+                  : isAvailable
+                  ? 'btn-dark-cta'
+                  : 'bg-[#eeeeee] text-[#999999] cursor-not-allowed'
+              }`}
+            >
+              {addedAnimation ? 'Added To Cart!' : 'Add To Cart'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleInstantBuy}
+              disabled={!isAvailable}
+              className={`px-3.5 py-2 rounded-sm text-xs font-bold border transition-colors ${
+                isAvailable
+                  ? 'bg-white border-[#dddddd] text-[#222222] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
+                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#999999] cursor-not-allowed'
+              }`}
+            >
+              Buy Now
+            </button>
+
+            <Link
+              to={`/books/${book.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="p-2 rounded-sm border border-[#dddddd] bg-white text-[#555555] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+              aria-label={`View details for ${book.title}`}
+            >
+              <Eye className="w-4 h-4" />
+            </Link>
+
+            {canManageBooks && (
+              <div className="flex items-center gap-1 ml-auto">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(book);
+                  }}
+                  className="p-2 rounded-sm text-[#555555] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+                  aria-label={`Edit ${book.title}`}
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(book);
+                  }}
+                  className="p-2 rounded-sm text-[#555555] hover:text-[#be123c] hover:bg-[#fde8e8] transition-colors"
+                  aria-label={`Delete ${book.title}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article
       onClick={() => onView(book)}
-      className="glass-card rounded-xl overflow-hidden flex flex-col justify-between group cursor-pointer border border-slate-800/80 transition-all duration-300 h-full"
+      className="glass-card rounded-sm overflow-hidden flex flex-col justify-between group cursor-pointer h-full"
     >
-      {/* Book Cover Container - Portrait Aspect Ratio (3:4) with explicit dimensions to minimize CLS */}
-      <div className="relative aspect-[3/4] w-full bg-slate-900 overflow-hidden">
+      {/* Book Cover Container */}
+      <div className="relative aspect-[3/4] w-full bg-[#fafafa] border-b border-[#eeeeee] overflow-hidden">
         {book.cover_image && !imageError ? (
           <img
             src={book.cover_image}
@@ -60,31 +202,28 @@ export const BookCard = ({
             height={400}
             decoding="async"
             onError={() => setImageError(true)}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-slate-400 p-4 text-center border-b border-slate-800/60">
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 mb-2.5 group-hover:scale-105 transition-transform">
-              <BookOpen className="w-8 h-8 text-emerald-400" />
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[#fafafa] p-4 text-center">
+            <div className="p-3 rounded-full bg-[#fff3ec] mb-2.5">
+              <BookOpen className="w-8 h-8 text-[#e35d1e]" />
             </div>
-            <span className="font-serif text-xs font-bold text-slate-200 line-clamp-2 max-w-[180px]">
+            <span className="font-serif text-xs font-bold text-[#222222] line-clamp-2 max-w-[180px]">
               {book.title}
             </span>
-            <span className="text-[11px] text-emerald-400 mt-1">{book.author}</span>
+            <span className="text-[11px] text-[#e35d1e] mt-1">{book.author}</span>
           </div>
         )}
 
-        {/* Subtle Bottom Contrast Vignette */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
-
-        {/* Price Badge in BDT */}
-        <div className="cover-pill-price absolute top-3 right-3 px-2.5 py-1 rounded-full border font-bold text-xs sm:text-sm shadow-sm">
-          ৳ {parseFloat(book.price).toFixed(2)}
+        {/* Booklab Orange Stock Badge Top-Right */}
+        <div className="booklab-orange-badge absolute top-2.5 right-2.5 px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase tracking-wide shadow-2xs">
+          {stockBadgeText}
         </div>
 
-        {/* Clean Department Pill */}
-        <div className="cover-pill-dark absolute top-3 left-3 max-w-[62%] px-2.5 py-0.5 rounded-md border text-[10px] font-semibold tracking-wide truncate shadow-sm">
+        {/* Category Pill Top-Left */}
+        <div className="cover-pill-dark absolute top-2.5 left-2.5 max-w-[58%] px-2 py-0.5 rounded-xs text-[10px] font-semibold truncate">
           {book.subcategory === 'Bengali Literature'
             ? 'Bengali Lit.'
             : book.subcategory === 'English Literature'
@@ -93,11 +232,11 @@ export const BookCard = ({
         </div>
       </div>
 
-      {/* Book Information Section */}
-      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
+      {/* Book Info */}
+      <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           <h3
-            className="font-serif font-bold text-sm sm:text-base text-white group-hover:text-emerald-400 transition-colors line-clamp-2 min-h-[2.5rem]"
+            className="font-serif font-bold text-sm sm:text-[15px] text-[#1e1e1e] group-hover:text-[#e35d1e] transition-colors line-clamp-2 min-h-[2.4rem]"
             title={book.title}
           >
             <Link
@@ -109,60 +248,47 @@ export const BookCard = ({
             </Link>
           </h3>
 
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-            <User className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate font-medium">{book.author}</span>
+          <div className="mt-1 flex items-center gap-1.5 text-xs text-[#666666]">
+            <User className="w-3.5 h-3.5 text-[#e35d1e] shrink-0" />
+            <span className="truncate">{book.author}</span>
           </div>
 
-          {/* Stock & Availability Indicator */}
-          <div className="mt-2.5 flex items-center justify-between text-xs font-semibold">
-            {book.stock > 3 ? (
-              <span className="flex items-center gap-1 text-emerald-400">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>In Stock ({book.stock})</span>
-              </span>
-            ) : book.stock > 0 ? (
-              <span className="flex items-center gap-1 text-amber-300 font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Only {book.stock} left</span>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 text-rose-400">
-                <XCircle className="w-3.5 h-3.5" />
-                <span>Sold Out</span>
-              </span>
-            )}
-            {book.language && (
-              <span className="text-[10px] font-medium text-slate-400">{book.language}</span>
-            )}
+          {/* Bold Price + Stock Count */}
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <span className="text-base font-extrabold text-[#111111]">
+              ৳ {parseFloat(book.price).toFixed(2)}
+            </span>
+            <span className="text-[11px] font-medium text-[#777777]">
+              {book.stock > 0 ? `${book.stock} left` : 'Out of stock'}
+            </span>
           </div>
         </div>
 
-        {/* Card Footer Actions */}
-        <div className="mt-3.5 pt-3 border-t border-slate-800/80 space-y-2">
+        {/* Booklab Action Footer: Solid Black Add To Cart + Clean Secondary Actions */}
+        <div className="mt-3.5 pt-3 border-t border-[#eeeeee]">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleAddToCart}
               disabled={!isAvailable}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-bold transition-all active:scale-95 border ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-sm text-xs font-bold transition-colors ${
                 addedAnimation
-                  ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                  ? 'btn-orange-cta'
                   : isAvailable
-                  ? 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-200 hover:text-white'
-                  : 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                  ? 'btn-dark-cta'
+                  : 'bg-[#eeeeee] text-[#999999] cursor-not-allowed'
               }`}
               title="Add 1 copy to your shopping cart"
             >
               {addedAnimation ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5" />
                   <span>Added!</span>
                 </>
               ) : (
                 <>
-                  <ShoppingCart className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Add to Cart</span>
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  <span>Add To Cart</span>
                 </>
               )}
             </button>
@@ -171,12 +297,12 @@ export const BookCard = ({
               type="button"
               onClick={handleInstantBuy}
               disabled={!isAvailable}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all active:scale-95 shadow-xs ${
+              className={`py-2 px-2.5 rounded-sm text-xs font-bold border transition-colors ${
                 isAvailable
-                  ? 'bg-emerald-800 hover:bg-emerald-700 text-white'
-                  : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                  ? 'bg-white border-[#dddddd] text-[#1e1e1e] hover:border-[#e35d1e] hover:text-[#e35d1e] hover:bg-[#fff5ef]'
+                  : 'bg-[#f5f5f5] border-[#eeeeee] text-[#999999] cursor-not-allowed'
               }`}
-              title="Direct buy with bKash, Nagad, Rocket or Cash on Delivery (COD)"
+              title="Quick Buy"
             >
               Buy
             </button>
@@ -184,7 +310,7 @@ export const BookCard = ({
             <Link
               to={`/books/${book.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="p-2 rounded-lg text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors shrink-0"
+              className="p-2 rounded-sm text-[#555555] hover:text-[#e35d1e] bg-white hover:bg-[#fff5ef] border border-[#dddddd] hover:border-[#e35d1e] transition-colors shrink-0"
               title={`Inspect ${book.title}`}
               aria-label={`View details for ${book.title}`}
             >
@@ -192,14 +318,14 @@ export const BookCard = ({
             </Link>
 
             {canManageBooks && (
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEdit(book);
                   }}
-                  className="p-2 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                  className="p-1.5 rounded-sm text-[#555555] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
                   title="Edit Book Details"
                   aria-label={`Edit ${book.title}`}
                 >
@@ -211,7 +337,7 @@ export const BookCard = ({
                     e.stopPropagation();
                     onDelete(book);
                   }}
-                  className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                  className="p-1.5 rounded-sm text-[#555555] hover:text-[#be123c] hover:bg-[#fde8e8] transition-colors"
                   title="Remove from Store"
                   aria-label={`Delete ${book.title}`}
                 >

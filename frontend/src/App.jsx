@@ -4,13 +4,14 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider, useCart } from './context/CartContext';
 import { bookService } from './services/api';
 import { Navbar } from './components/Navbar';
+import { CategorySidebar } from './components/CategorySidebar';
 import { HeroSection } from './components/HeroSection';
 import { FilterBar } from './components/FilterBar';
 import { BookGrid } from './components/BookGrid';
 import { Pagination } from './components/Pagination';
 import { ToastContainer } from './components/Toast';
 import { SeoHead } from './components/SeoHead';
-import { RefreshCw, BookOpen, Mail, Phone } from 'lucide-react';
+import { RefreshCw, Mail, Phone, Home, ChevronRight } from 'lucide-react';
 
 // Lazy-loaded routes and modals for fast initial bundle delivery
 const BookDetailPage = lazy(() => import('./pages/BookDetailPage').then((m) => ({ default: m.BookDetailPage })));
@@ -42,12 +43,14 @@ function RouteLoadingFallback() {
 function CatalogHome({
   totalBooks,
   setSellModalOpen,
-  setAuthModal,
-  setContactModalOpen,
   categoryFilter,
   setCategoryFilter,
   subcategoryFilter,
   setSubcategoryFilter,
+  languageFilter,
+  setLanguageFilter,
+  viewMode,
+  setViewMode,
   setCurrentPage,
   fetchBooks,
   loading,
@@ -126,7 +129,7 @@ function CatalogHome({
   }, [books, seoTitle, seoDescription, canonicalPath]);
 
   return (
-    <main className="flex-1">
+    <main className="flex-1 bg-white">
       <SeoHead
         title={seoTitle}
         description={seoDescription}
@@ -134,122 +137,172 @@ function CatalogHome({
         jsonLd={homeSchemas}
       />
 
-      {/* Bookstore Hero Section */}
-      <HeroSection
-        totalBooks={totalBooks}
-        onOpenSellBook={() => setSellModalOpen(true)}
-        onOpenAuth={(mode = 'register', role = 'buyer') => setAuthModal({ open: true, mode, role })}
-        onOpenContact={() => setContactModalOpen(true)}
-        onSelectCategory={(cat) => {
-          setCategoryFilter(cat);
-          setSubcategoryFilter('');
-          setCurrentPage(1);
-        }}
-        onSelectSubcategory={(sub) => {
-          setSubcategoryFilter(sub);
-          setCurrentPage(1);
-        }}
-      />
-
-      {/* Catalog Section */}
-      <section id="catalog" aria-labelledby="catalog-heading" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 pb-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 id="catalog-heading" className="font-serif text-xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-                <BookOpen className="w-6 h-6 text-emerald-400" />
-                <span>{categoryFilter ? `${categoryFilter} Catalog` : 'Available Books Catalog'}</span>
-              </h2>
-              <button
-                onClick={fetchBooks}
-                disabled={loading}
-                aria-label="Refresh book catalog"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition-colors"
-                title="Refresh books list"
-              >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
-              </button>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Browse, buy, and inspect verified books with live stock and multi-language editions.
-            </p>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          {/* Booklab Left Sidebar: All Categories + Refine Search */}
+          <div className="hidden lg:block lg:col-span-3">
+            <CategorySidebar
+              categoryFilter={categoryFilter}
+              subcategoryFilter={subcategoryFilter}
+              onSelectCategory={(cat) => {
+                setCategoryFilter(cat);
+                setCurrentPage(1);
+              }}
+              onSelectSubcategory={(sub) => {
+                setSubcategoryFilter(sub);
+                setCurrentPage(1);
+              }}
+              inStockOnly={inStockOnly}
+              onInStockToggle={(val) => {
+                setInStockOnly(val);
+                setCurrentPage(1);
+              }}
+              languageFilter={languageFilter}
+              onLanguageChange={(lang) => {
+                setLanguageFilter(lang);
+                setCurrentPage(1);
+              }}
+              onResetFilters={handleResetFilters}
+            />
           </div>
 
-          {/* Pagination & Active Filter Status */}
-          <div className="flex items-center gap-3 text-xs text-slate-400">
-            {categoryFilter && (
-              <div className="px-2.5 py-1 rounded-lg bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 font-semibold">
-                {categoryFilter} {subcategoryFilter ? `• ${subcategoryFilter}` : ''}
+          {/* Booklab Main Content Column */}
+          <div className="lg:col-span-9 min-w-0">
+            {/* Breadcrumb Bar */}
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#666666] mb-4">
+              <Link
+                to="/"
+                onClick={() => handleResetFilters()}
+                className="hover:text-[#e35d1e] flex items-center gap-1 transition-colors"
+              >
+                <Home className="w-3.5 h-3.5" />
+                <span>Books</span>
+              </Link>
+              {categoryFilter && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                  <Link
+                    to={`/?category=${encodeURIComponent(categoryFilter)}`}
+                    onClick={() => {
+                      setSubcategoryFilter('');
+                      setCurrentPage(1);
+                    }}
+                    className="hover:text-[#e35d1e] font-medium transition-colors"
+                  >
+                    {categoryFilter}
+                  </Link>
+                </>
+              )}
+              {subcategoryFilter && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                  <span className="text-[#e35d1e] font-semibold">{subcategoryFilter}</span>
+                </>
+              )}
+            </nav>
+
+            {/* Booklab Promotional Banner */}
+            <HeroSection
+              totalBooks={totalBooks}
+              onOpenSellBook={() => setSellModalOpen(true)}
+            />
+
+            {/* Catalog Section */}
+            <section id="catalog" aria-labelledby="catalog-heading">
+              <div className="flex items-center justify-between border-b border-[#eeeeee] pb-3 mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 id="catalog-heading" className="font-serif text-xl sm:text-2xl font-bold text-[#1e1e1e] tracking-tight">
+                      {subcategoryFilter || categoryFilter || 'Books'}
+                    </h2>
+                    <button
+                      onClick={fetchBooks}
+                      disabled={loading}
+                      aria-label="Refresh book catalog"
+                      className="p-1.5 rounded-sm text-[#777777] hover:text-[#e35d1e] hover:bg-[#fff5ef] transition-colors"
+                      title="Refresh books list"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#e35d1e]' : ''}`} />
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#777777] mt-1">
+                    Curated verified books with real-time stock tracking across Bengali &amp; English editions.
+                  </p>
+                </div>
+
+                <div className="text-xs text-[#666666] shrink-0">
+                  Page <span className="font-bold text-[#1e1e1e]">{currentPage}</span> of{' '}
+                  <span className="font-bold text-[#1e1e1e]">{totalPages || 1}</span>
+                </div>
               </div>
-            )}
-            <div>
-              Page <span className="font-semibold text-white">{currentPage}</span> of{' '}
-              <span className="font-semibold text-white">{totalPages || 1}</span>
-            </div>
+
+              {/* Refine Search Chips + Grid/List View Toggle + Sort Toolbar */}
+              <FilterBar
+                searchQuery={searchQuery}
+                onSearchChange={(val) => {
+                  setSearchQuery(val);
+                  setCurrentPage(1);
+                }}
+                categoryFilter={categoryFilter}
+                onCategoryChange={(cat) => {
+                  setCategoryFilter(cat);
+                  setCurrentPage(1);
+                }}
+                subcategoryFilter={subcategoryFilter}
+                onSubcategoryChange={(sub) => {
+                  setSubcategoryFilter(sub);
+                  setCurrentPage(1);
+                }}
+                inStockOnly={inStockOnly}
+                onInStockToggle={(val) => {
+                  setInStockOnly(val);
+                  setCurrentPage(1);
+                }}
+                ordering={ordering}
+                onOrderingChange={(val) => {
+                  setOrdering(val);
+                  setCurrentPage(1);
+                }}
+                onResetFilters={handleResetFilters}
+                totalResults={totalBooks}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+              />
+
+              {/* Book Cards Grid / List */}
+              <BookGrid
+                books={books}
+                loading={loading}
+                onViewBook={onViewBook}
+                onBuyBook={onBuyBook}
+                onEditBook={(book) => setBookModal({ open: true, book })}
+                onDeleteBook={(book) => setDeleteModal({ open: true, book })}
+                isAuthenticated={isAuthenticated}
+                isAdmin={isAdmin}
+                apiConnected={apiConnected}
+                onRequireAuth={handleRequireAuth}
+                onResetFilters={handleResetFilters}
+                onRetryConnection={fetchBooks}
+                onSeedDatabase={handleSeedDatabase}
+                isSeeding={isSeeding}
+                viewMode={viewMode}
+              />
+
+              {/* Pagination Controls */}
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalCount={totalBooks}
+                pageSize={10}
+                onPageChange={(page) => {
+                  setCurrentPage(page);
+                  window.scrollTo({ top: 220, behavior: 'smooth' });
+                }}
+              />
+            </section>
           </div>
         </div>
-
-        {/* Filter Bar with Categories & Subcategories */}
-        <FilterBar
-          searchQuery={searchQuery}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            setCurrentPage(1);
-          }}
-          categoryFilter={categoryFilter}
-          onCategoryChange={(cat) => {
-            setCategoryFilter(cat);
-            setCurrentPage(1);
-          }}
-          subcategoryFilter={subcategoryFilter}
-          onSubcategoryChange={(sub) => {
-            setSubcategoryFilter(sub);
-            setCurrentPage(1);
-          }}
-          inStockOnly={inStockOnly}
-          onInStockToggle={(val) => {
-            setInStockOnly(val);
-            setCurrentPage(1);
-          }}
-          ordering={ordering}
-          onOrderingChange={(val) => {
-            setOrdering(val);
-            setCurrentPage(1);
-          }}
-          onResetFilters={handleResetFilters}
-          totalResults={totalBooks}
-        />
-
-        {/* Book Cards Grid (10 books per page) */}
-        <BookGrid
-          books={books}
-          loading={loading}
-          onViewBook={onViewBook}
-          onBuyBook={onBuyBook}
-          onEditBook={(book) => setBookModal({ open: true, book })}
-          onDeleteBook={(book) => setDeleteModal({ open: true, book })}
-          isAuthenticated={isAuthenticated}
-          isAdmin={isAdmin}
-          apiConnected={apiConnected}
-          onRequireAuth={handleRequireAuth}
-          onResetFilters={handleResetFilters}
-          onRetryConnection={fetchBooks}
-          onSeedDatabase={handleSeedDatabase}
-          isSeeding={isSeeding}
-        />
-
-        {/* Pagination Controls (10 items per page with sliding window for 200+ pages) */}
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalCount={totalBooks}
-          pageSize={10}
-          onPageChange={(page) => {
-            setCurrentPage(page);
-            window.scrollTo({ top: 380, behavior: 'smooth' });
-          }}
-        />
-      </section>
+      </div>
     </main>
   );
 }
@@ -273,6 +326,8 @@ function FolioVerseContent() {
   const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('search') || '');
   const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get('category') || '');
   const [subcategoryFilter, setSubcategoryFilter] = useState(() => searchParams.get('subcategory') || '');
+  const [languageFilter, setLanguageFilter] = useState(() => searchParams.get('language') || '');
+  const [viewMode, setViewMode] = useState('grid');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [ordering, setOrdering] = useState('');
 
@@ -357,6 +412,9 @@ function FolioVerseContent() {
       if (subcategoryFilter) {
         params.subcategory = subcategoryFilter;
       }
+      if (languageFilter) {
+        params.language = languageFilter;
+      }
       if (inStockOnly) {
         params.in_stock = true;
       }
@@ -400,7 +458,7 @@ function FolioVerseContent() {
       if (wakeHintTimer) clearTimeout(wakeHintTimer);
       setLoading(false);
     }
-  }, [currentPage, debouncedSearch, categoryFilter, subcategoryFilter, inStockOnly, ordering, addToast]);
+  }, [currentPage, debouncedSearch, categoryFilter, subcategoryFilter, languageFilter, inStockOnly, ordering, addToast]);
 
   useEffect(() => {
     if (location.pathname === '/') {
@@ -414,6 +472,7 @@ function FolioVerseContent() {
     setDebouncedSearch('');
     setCategoryFilter('');
     setSubcategoryFilter('');
+    setLanguageFilter('');
     setInStockOnly(false);
     setOrdering('');
     setCurrentPage(1);
@@ -479,6 +538,11 @@ function FolioVerseContent() {
         selectedSubcategory={subcategoryFilter}
         apiConnected={apiConnected}
         bookCount={totalBooks}
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setCurrentPage(1);
+        }}
       />
 
       {/* React Router Routes View Area */}
@@ -492,12 +556,14 @@ function FolioVerseContent() {
               <CatalogHome
                 totalBooks={totalBooks}
                 setSellModalOpen={setSellModalOpen}
-                setAuthModal={setAuthModal}
-                setContactModalOpen={setContactModalOpen}
                 categoryFilter={categoryFilter}
                 setCategoryFilter={setCategoryFilter}
                 subcategoryFilter={subcategoryFilter}
                 setSubcategoryFilter={setSubcategoryFilter}
+                languageFilter={languageFilter}
+                setLanguageFilter={setLanguageFilter}
+                viewMode={viewMode}
+                setViewMode={setViewMode}
                 setCurrentPage={setCurrentPage}
                 fetchBooks={fetchBooks}
                 loading={loading}
@@ -691,8 +757,8 @@ function FolioVerseContent() {
         )}
       </Suspense>
 
-      {/* Classic Bookish Editorial Footer */}
-      <footer className="bookish-footer border-t border-slate-800/80 pt-10 pb-8">
+      {/* Booklab Storefront Footer */}
+      <footer className="booklab-footer border-t border-[#e5e5e5] pt-10 pb-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-xs">
             {/* Brand & Literary Mission */}
