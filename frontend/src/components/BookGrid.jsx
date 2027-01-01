@@ -59,7 +59,7 @@ export const BookGrid = ({
               <button
                 type="button"
                 onClick={onRetryConnection}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 rounded-xl transition-all shadow-lg active:scale-95"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-xl transition-all shadow-xs active:scale-95"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Retry Connection</span>
@@ -83,7 +83,7 @@ export const BookGrid = ({
           <button
             type="button"
             onClick={onResetFilters}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-xl transition-all border border-slate-700 active:scale-95"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 rounded-xl transition-all border border-slate-700 active:scale-95"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Reset Filters</span>
@@ -94,7 +94,7 @@ export const BookGrid = ({
               type="button"
               onClick={onSeedDatabase}
               disabled={isSeeding}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 rounded-xl transition-all shadow-lg shadow-emerald-600/20 active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 disabled:opacity-50 rounded-xl transition-all shadow-xs active:scale-95"
             >
               <Sparkles className={`w-4 h-4 text-emerald-300 ${isSeeding ? 'animate-spin' : ''}`} />
               <span>{isSeeding ? 'Populating Catalog...' : 'Seed 2,000 Books (1-Click)'}</span>

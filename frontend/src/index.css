@@ -5,18 +5,18 @@
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
     --font-mono: 'JetBrains Mono', monospace;
-    --color-primary: #2f6b47;
-    --color-primary-hover: #245638;
-    --color-canvas: #ebe6dc;
-    --color-surface: #f5f2ea;
-    --color-surface-elevated: #faf8f3;
-    --color-surface-muted: #e3ddd0;
-    --color-hover-surface: #e0d9ca;
-    --color-hover-tint: #dce8df;
-    --color-border: #d5cec0;
-    --color-ink: #262b27;
-    --color-ink-secondary: #474f49;
-    --color-ink-muted: #677069;
+    --color-primary: #1e5c35;
+    --color-primary-hover: #164829;
+    --color-canvas: #f7f5f0;
+    --color-surface: #fdfcf9;
+    --color-surface-elevated: #ffffff;
+    --color-surface-muted: #f1eee6;
+    --color-hover-sage: #eaf3ec;
+    --color-hover-border: #8eb89b;
+    --color-border: #e5e0d5;
+    --color-ink: #1e2621;
+    --color-ink-secondary: #434d46;
+    --color-ink-muted: #657068;
   }
 
   html {
@@ -39,9 +39,9 @@
 }
 
 /* ============================================================
-   SOOTHING EYE-COMFORT LITERARY BOOKSHOP THEME
-   Low-glare warm oat-linen canvas (#ebe6dc), soft cream cards (#f5f2ea),
-   muted forest-sage accents (#2f6b47), and calm warm-sand hover states.
+   COMFORTABLE EDITORIAL BOOKSHOP THEME (NO GREY HOVERS)
+   Warm soft ivory canvas (#f7f5f0), clean cream cards (#fdfcf9),
+   botanical sage hovers (#eaf3ec), and forest emerald CTAs (#1e5c35).
    ============================================================ */
 .bg-slate-950 {
   background-color: var(--color-canvas) !important;
@@ -51,14 +51,14 @@
 .bg-slate-950\/90,
 .bg-slate-950\/85,
 .bg-slate-950\/80 {
-  background-color: rgba(235, 230, 220, 0.96) !important;
+  background-color: rgba(247, 245, 240, 0.97) !important;
 }
 
-/* Keep modal backdrop overlays cleanly dimmed instead of opaque cream */
+/* Modal backdrop scrims stay cleanly dimmed */
 .fixed.inset-0.bg-slate-950\/85,
 .fixed.inset-0.bg-slate-950\/80,
 .fixed.inset-0.bg-slate-950\/90 {
-  background-color: rgba(28, 33, 29, 0.54) !important;
+  background-color: rgba(24, 32, 27, 0.50) !important;
 }
 
 .bg-slate-900 {
@@ -70,7 +70,7 @@
 .bg-slate-900\/60,
 .bg-slate-900\/40,
 .bg-slate-850 {
-  background-color: rgba(245, 242, 234, 0.98) !important;
+  background-color: var(--color-surface) !important;
 }
 
 .bg-slate-800,
@@ -86,22 +86,22 @@
 .bg-cyan-950\/80,
 .bg-cyan-500\/10,
 .bg-cyan-500\/15 {
-  background-color: #e1ece3 !important;
+  background-color: #eaf3ec !important;
 }
 
 .bg-amber-500\/10,
 .bg-amber-500\/20 {
-  background-color: #efe5d2 !important;
+  background-color: #f7eedc !important;
 }
 
 .bg-rose-500\/10,
 .bg-rose-950\/20 {
-  background-color: #f4e3e3 !important;
+  background-color: #fbeaea !important;
 }
 
 .bg-purple-500\/10,
 .bg-purple-500\/20 {
-  background-color: #e9e5f2 !important;
+  background-color: #efeaf7 !important;
 }
 
 .border-slate-800,
@@ -112,14 +112,14 @@
   border-color: var(--color-border) !important;
 }
 
-/* Soft Charcoal-Espresso Ink Typography (No harsh #000 black or blinding #fff) */
+/* Balanced Editorial Ink Typography */
 .text-white,
 .text-slate-100 {
   color: var(--color-ink) !important;
 }
 
 .text-slate-200 {
-  color: #343b36 !important;
+  color: #2f3832 !important;
 }
 
 .text-slate-300 {
@@ -131,7 +131,7 @@
   color: var(--color-ink-muted) !important;
 }
 
-/* Keep crisp light text inside dark strips, footer, and solid CTA buttons */
+/* Keep crisp light typography inside solid dark/emerald areas */
 .bookish-top-strip,
 .bookish-top-strip a,
 .bookish-top-strip span,
@@ -141,7 +141,7 @@
 .bookish-footer p,
 .bookish-footer a,
 .bookish-footer span {
-  color: #eff3ef !important;
+  color: #f2f6f3 !important;
 }
 
 .bg-emerald-800,
@@ -160,34 +160,34 @@
 .text-white.bg-rose-600,
 .text-white[class*="bg-gradient-to-"],
 span.bg-emerald-700 {
-  color: #f9faf8 !important;
+  color: #ffffff !important;
 }
 
 .bg-emerald-800 {
   background-color: var(--color-primary) !important;
 }
 
-/* Harmonious Accent Ink */
+/* Coordinated Semantic Accents */
 .text-cyan-300,
 .text-cyan-400,
 .text-emerald-300,
 .text-emerald-400 {
-  color: #255a3b !important;
+  color: #1e5c35 !important;
 }
 
 .text-indigo-300,
 .text-indigo-400 {
-  color: #2b4570 !important;
+  color: #2c4a78 !important;
 }
 
 .text-amber-300,
 .text-amber-400 {
-  color: #96500e !important;
+  color: #9a510c !important;
 }
 
 .text-purple-300,
 .text-purple-400 {
-  color: #5b3a82 !important;
+  color: #5c3a85 !important;
 }
 
 .text-rose-300,
@@ -196,19 +196,16 @@ span.bg-emerald-700 {
 }
 
 /* ============================================================
-   SMOOTH HOVER BACKGROUND & TEXT ADJUSTMENTS
-   Eliminates harsh dark flashes and unreadable text-on-bg hovers
+   BOTANICAL SAGE & CRISP HOVER SYSTEM (ZERO GREY HOVER BOXES)
+   Every interactive control shifts smoothly into soft sage (#eaf3ec)
+   with coordinated forest ink (#17492a) — never dull grey.
    ============================================================ */
 .hover\:bg-slate-900:hover,
 .hover\:bg-slate-850:hover,
 .hover\:bg-slate-800:hover,
 .hover\:bg-slate-800\/80:hover,
 .hover\:bg-slate-800\/60:hover,
-.hover\:bg-slate-700:hover {
-  background-color: var(--color-hover-surface) !important;
-  color: var(--color-ink) !important;
-}
-
+.hover\:bg-slate-700:hover,
 .hover\:bg-cyan-500\/20:hover,
 .hover\:bg-cyan-500\/30:hover,
 .hover\:bg-emerald-500\/10:hover,
@@ -216,41 +213,50 @@ span.bg-emerald-700 {
 .hover\:bg-emerald-500\/25:hover,
 .hover\:bg-emerald-500\/30:hover,
 .hover\:bg-emerald-950\/40:hover {
-  background-color: var(--color-hover-tint) !important;
-  color: #1e4b30 !important;
+  background-color: var(--color-hover-sage) !important;
+  color: #17492a !important;
+  border-color: var(--color-hover-border) !important;
 }
 
 .hover\:bg-indigo-500\/20:hover,
 .hover\:bg-purple-500\/30:hover,
 .hover\:bg-purple-950\/40:hover {
-  background-color: #e3dfee !important;
-  color: #3e2b5c !important;
+  background-color: #ece8f5 !important;
+  color: #462b6b !important;
 }
 
 .hover\:bg-amber-950\/40:hover,
 .hover\:bg-amber-50:hover {
-  background-color: #ece0c9 !important;
+  background-color: #f4e8d2 !important;
   color: #7c420c !important;
 }
 
 .hover\:bg-rose-500\/10:hover,
 .hover\:bg-rose-500\/20:hover {
-  background-color: #edd7d7 !important;
+  background-color: #fae3e3 !important;
   color: #8f1d35 !important;
+  border-color: #e4b5b5 !important;
 }
 
+/* Solid CTA hover states keep crisp white text */
 .hover\:bg-emerald-700:hover,
 .hover\:bg-emerald-500:hover,
 .hover\:bg-cyan-500:hover,
-.hover\:bg-indigo-500:hover {
+.hover\:bg-indigo-500:hover,
+.bg-emerald-800:hover {
   background-color: var(--color-primary-hover) !important;
-  color: #f9faf8 !important;
+  color: #ffffff !important;
 }
 
 .hover\:text-white:hover {
-  color: var(--color-ink) !important;
+  color: #17492a !important;
 }
 
+.bg-emerald-800:hover,
+.bg-emerald-700:hover,
+.bg-emerald-600:hover,
+.bg-rose-600:hover,
+[class*="bg-gradient-to-"]:hover,
 .bg-emerald-800.hover\:text-white:hover,
 .bg-emerald-700.hover\:text-white:hover,
 .bg-emerald-600.hover\:text-white:hover,
@@ -263,7 +269,7 @@ span.bg-emerald-700 {
 .hover\:text-cyan-300:hover,
 .hover\:text-emerald-400:hover,
 .group:hover .group-hover\:text-emerald-400 {
-  color: #215235 !important;
+  color: #17492a !important;
 }
 
 .hover\:border-cyan-400:hover,
@@ -274,80 +280,80 @@ span.bg-emerald-700 {
 
 /* Bookish Top Strip & Footer */
 .bookish-top-strip {
-  background-color: #254f36;
-  color: #eff3ef;
+  background-color: #1e5c35;
+  color: #f2f6f3;
 }
 
 .bookish-footer {
-  background-color: #222824;
-  color: #d7ddd8;
+  background-color: #202823;
+  color: #d9e0db;
 }
 
 /* Cover pills remain crisp over book artwork */
 .cover-pill-dark {
-  background-color: rgba(34, 40, 36, 0.86) !important;
+  background-color: rgba(28, 36, 31, 0.86) !important;
   color: #f5f7f5 !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
 
 .cover-pill-price {
-  background-color: rgba(248, 245, 238, 0.96) !important;
-  color: #255a3b !important;
-  border-color: rgba(47, 107, 71, 0.25) !important;
+  background-color: rgba(253, 252, 249, 0.96) !important;
+  color: #1e5c35 !important;
+  border-color: rgba(30, 92, 53, 0.25) !important;
 }
 
 input,
 textarea,
 select {
-  background-color: #faf8f3 !important;
+  background-color: #ffffff !important;
   color: var(--color-ink) !important;
-  border-color: #cfc7b8 !important;
+  border-color: #d7d1c5 !important;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:hover,
 textarea:hover,
 select:hover {
-  background-color: #fcfbf7 !important;
-  border-color: #b7ae9c !important;
+  background-color: #ffffff !important;
+  border-color: #8eb89b !important;
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  background-color: #fcfbf7 !important;
+  background-color: #ffffff !important;
   border-color: var(--color-primary) !important;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #8b8f89 !important;
+  color: #8b918c !important;
 }
 
 .glass-panel {
   background: var(--color-surface) !important;
   border: 1px solid var(--color-border) !important;
-  box-shadow: 0 2px 10px rgba(38, 43, 39, 0.04);
+  box-shadow: 0 2px 10px rgba(30, 38, 33, 0.04);
 }
 
 .glass-panel-elevated {
   background: var(--color-surface-elevated) !important;
-  border: 1px solid #cbc3b3 !important;
-  box-shadow: 0 12px 32px rgba(38, 43, 39, 0.1);
+  border: 1px solid #d5cfc2 !important;
+  box-shadow: 0 12px 32px rgba(30, 38, 33, 0.1);
 }
 
 .glass-card {
   background: var(--color-surface) !important;
   border: 1px solid var(--color-border) !important;
-  box-shadow: 0 2px 6px rgba(38, 43, 39, 0.03);
+  box-shadow: 0 2px 8px rgba(30, 38, 33, 0.03);
   transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
 }
 
 .glass-card:hover {
-  background: var(--color-surface-elevated) !important;
+  background: #ffffff !important;
   border-color: var(--color-primary) !important;
   transform: translateY(-2px);
-  box-shadow: 0 10px 22px -8px rgba(47, 107, 71, 0.16);
+  box-shadow: 0 12px 24px -8px rgba(30, 92, 53, 0.14);
 }
 
 /* Mobile no-scrollbar utility */
@@ -370,10 +376,10 @@ textarea::placeholder {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c9c1b2;
+  background: #d2ccc0;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #aba291;
+  background: #8eb89b;
 }

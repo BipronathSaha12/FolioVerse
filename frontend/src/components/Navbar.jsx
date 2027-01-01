@@ -287,8 +287,8 @@ export const Navbar = ({
                   setCategoryDropdownOpen(false);
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${selectedCategory === 'Literature & Novel'
-                    ? 'bg-gradient-to-r from-emerald-500/20 to-indigo-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
-                    : 'bg-slate-900/60 border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800/80'
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-xs'
+                    : 'bg-slate-900 border-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800'
                   }`}
                 title="Literature Menu"
               >
@@ -463,7 +463,7 @@ export const Navbar = ({
 
                 <button
                   onClick={() => onOpenAuth && onOpenAuth('register', 'buyer')}
-                  className="px-3 py-2 text-xs font-bold text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-xl transition-all"
+                  className="px-3 py-2 text-xs font-bold text-emerald-400 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-xl transition-all"
                 >
                   Join Store
                 </button>
