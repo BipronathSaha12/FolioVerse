@@ -4,7 +4,6 @@ import {
   BookOpen,
   PlusCircle,
   ShoppingBag,
-  ShieldCheck,
   ArrowRight,
   Tag,
   Mail,
@@ -58,7 +57,7 @@ export const HeroSection = ({
           <span className="text-slate-200 font-semibold">
             Bengali &amp; English Classics, Science, Technology, Fiction, and Music
           </span>
-          . Verified stock availability, instant MFS &amp; Cash on Delivery checkout, and direct independent seller listings.
+          . Verified stock availability, direct independent seller listings, and seamless reading discovery.
         </p>
 
         {/* Primary Bookshop Actions */}
@@ -91,8 +90,8 @@ export const HeroSection = ({
           </button>
         </div>
 
-        {/* 4 Classic Bookstore Trust & Quality Highlights */}
-        <div className="mt-9 sm:mt-11 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 max-w-5xl mx-auto">
+        {/* 3 Classic Bookstore Trust & Quality Highlights */}
+        <div className="mt-9 sm:mt-11 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 max-w-4xl mx-auto">
           <div className="glass-card p-4 rounded-xl text-left">
             <div className="flex items-center justify-between mb-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Collection</span>
@@ -117,14 +116,6 @@ export const HeroSection = ({
               <Award className="w-4 h-4 text-amber-400" />
             </div>
             <div className="font-serif text-lg sm:text-xl font-bold text-white">বাংলা &amp; English</div>
-          </div>
-
-          <div className="glass-card p-4 rounded-xl text-left">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Payments</span>
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="font-serif text-lg sm:text-xl font-bold text-white">bKash, Nagad &amp; COD</div>
           </div>
         </div>
 

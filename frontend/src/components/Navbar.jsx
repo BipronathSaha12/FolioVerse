@@ -20,12 +20,7 @@ import {
   Mail,
   Shield,
   Store,
-  Layers,
-  Sun,
-  Moon,
-  Palette,
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 
 export const Navbar = ({
   onOpenAuth,
@@ -41,9 +36,8 @@ export const Navbar = ({
   apiConnected,
   bookCount,
 }) => {
-  const { user, isAuthenticated, isAdmin, isBuyer, isSeller, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, isSeller, logout } = useAuth();
   const { totalItems, subtotal, openCart } = useCart();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
@@ -396,35 +390,18 @@ export const Navbar = ({
             </button>
           </nav>
 
-          {/* Desktop Right Actions: Theme, Cart, Sell CTA & Auth */}
+          {/* Desktop Right Actions: Cart, Sell CTA & Auth */}
           <div className="hidden lg:flex items-center gap-2.5">
-            {/* Theme Toggle Button (Icon only) */}
-            <button
-              onClick={toggleTheme}
-              className={`p-2.5 rounded-xl border transition-all shadow-sm active:scale-95 flex items-center justify-center ${theme === 'bright'
-                  ? 'bg-purple-100 hover:bg-purple-200 text-purple-800 border-purple-300 shadow-purple-500/10'
-                  : 'bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 border-purple-500/40 shadow-purple-500/25'
-                }`}
-              title="Toggle Theme"
-              aria-label="Toggle Theme"
-            >
-              {theme === 'bright' ? (
-                <Palette className="w-4 h-4 text-purple-600" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-300" />
-              )}
-            </button>
-
             {/* Prominent Cart Trigger Pill */}
             <button
               onClick={() => navigate('/cart')}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-850 border border-cyan-500/30 hover:border-cyan-400 text-white transition-all shadow-sm active:scale-95 group relative"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-850 border border-slate-700/80 hover:border-emerald-700 text-white transition-all shadow-xs active:scale-95 group relative"
               aria-label="View Shopping Cart"
             >
               <div className="relative">
-                <ShoppingBag className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
+                <ShoppingBag className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
                 {totalItems > 0 && (
-                  <span className="absolute -top-2 -right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-black text-slate-950 shadow-md animate-in zoom-in">
+                  <span className="absolute -top-2 -right-2.5 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-black text-white shadow-md animate-in zoom-in">
                     {totalItems > 9 ? '9+' : totalItems}
                   </span>
                 )}
@@ -440,7 +417,7 @@ export const Navbar = ({
             {/* Sell a Book Button */}
             <button
               onClick={onOpenSellBook}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 rounded-xl shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-xl shadow-xs active:scale-95 transition-all"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Sell a Book</span>
@@ -496,32 +473,15 @@ export const Navbar = ({
 
           {/* Small Device Top Bar Controls (< 1024px) */}
           <div className="lg:hidden flex items-center gap-2">
-            {/* Mobile Theme Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              className={`p-2 rounded-xl border transition-all active:scale-95 ${theme === 'bright'
-                  ? 'bg-purple-100 text-purple-700 border-purple-300'
-                  : 'bg-purple-950/60 text-purple-300 border-purple-500/40'
-                }`}
-              aria-label="Toggle Theme"
-              title="Toggle Theme"
-            >
-              {theme === 'bright' ? (
-                <Palette className="w-4 h-4 text-purple-600" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-300" />
-              )}
-            </button>
-
             {/* Mobile Cart Trigger */}
             <button
               onClick={openCart}
-              className="relative p-2 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 hover:border-cyan-500/40"
+              className="relative p-2 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 hover:border-emerald-700"
               aria-label="Open Cart"
             >
-              <ShoppingBag className="w-4 h-4 text-cyan-400" />
+              <ShoppingBag className="w-4 h-4 text-emerald-400" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-black text-slate-950">
+                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-700 text-[9px] font-black text-white">
                   {totalItems > 9 ? '9+' : totalItems}
                 </span>
               )}
@@ -530,7 +490,7 @@ export const Navbar = ({
             {/* Quick Sell Button */}
             <button
               onClick={onOpenSellBook}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl shadow-sm active:scale-95 transition-all"
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-700 rounded-xl shadow-xs active:scale-95 transition-all"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>Sell</span>
